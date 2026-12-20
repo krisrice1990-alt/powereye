@@ -7,15 +7,15 @@
 [![Downloads](https://img.shields.io/github/downloads/krisrice1990-alt/powereye/total.svg)](https://github.com/krisrice1990-alt/powereye/releases)
 <!-- ha-marketplace:exclude-end -->
 
-A Home Assistant custom integration for Eyedro electricity monitors, using
-Eyedro's documented **local** API. No cloud account is used by this
-integration, and nothing leaves your network.
+A Home Assistant custom integration for Eyedro electricity, temperature,
+and flow monitors, using Eyedro's documented **local** API. No cloud
+account is used by this integration, and nothing leaves your network.
 
-> **Beta.** Confirmed working on Eyedro EMW.EYEFI.2 (firmware 3.16.6). Other models are untested — reports welcome.
+Confirmed working on Eyedro EMW.EYEFI.2 (firmware 3.16.6).
 
 ## Supported models
 
-Built for the Wi-Fi/Ethernet electricity monitors that expose the local
+Built for the Wi-Fi/Ethernet monitors that expose the local
 `/getdata` API:
 
 | Model | Status |
@@ -23,14 +23,19 @@ Built for the Wi-Fi/Ethernet electricity monitors that expose the local
 | EYEFI-1 / EYEFI-2 / EYEFI-3 / EYEFI-4 | Confirmed working (EMW.EYEFI.2, firmware 3.16.6) |
 | EYEDRO-HOME (EMx.ENWI.2E) | Expected to work |
 | Business models EB-EW-E2 / EB-EW-E3 | Should work |
+| Temperature monitors (Wi-Fi/Ethernet) | Supported from Eyedro's documented local API format |
+| Flow meters (Wi-Fi/Ethernet) | Supported from Eyedro's documented local API format |
 
-Not supported: flow meters, temperature monitors, and non-Wi-Fi wireless
-mesh models. Temperature/flow devices answer `/getdata` with different
-row shapes (centi-Kelvin / cumulative pulse counts), but the exact field
-order and scaling are not documented well enough to implement safely
-without hardware to test against, so PowerEye rejects them rather than
-guessing. Reports with a captured `/getdata` response from such a device
-would change that.
+Pick the device type during setup: electricity monitor, temperature
+monitor, or flow meter. Temperature and flow meters answer `/getdata`
+with the same single-value row shape (centi-Kelvin / cumulative pulse
+counts), so the setup choice is how PowerEye knows which one it is —
+it never guesses, and a response that does not match the picked type
+is rejected instead of shown as wrong readings.
+
+Not supported: non-Wi-Fi wireless mesh models. Mesh nodes talk to a
+separate gateway, and there is no documented local answer from the
+gateway for its nodes, so PowerEye cannot read them locally.
 
 ## How it works
 
@@ -91,16 +96,21 @@ Marketplace above is easier and does all of this for you.
    and the existing device, entities, history, and energy totals are kept.
 2. In Home Assistant: **Settings → Devices & services → Add integration →
    PowerEye**.
-3. Enter only the hostname or IP address — for example `192.168.1.50` or
+3. Pick the **device type**: electricity monitor, temperature monitor,
+   or flow meter.
+4. Enter only the hostname or IP address — for example `192.168.1.50` or
    `eyedro.local`. Do not include `http://`, a path, or a port in the host
    field. Leave the port empty unless you know it.
-4. Name it something useful if you have more than one unit (for example
+5. Name it something useful if you have more than one unit (for example
    "Grid" and "Solar"). Multiple different units are supported — add the
    integration once per device. The same host cannot be added again on the
    other port, and a hostname/IP pair for the same device is blocked when
-   it resolves to the same address.
+   it resolves to the same address. If the wrong device type was picked,
+   **Reconfigure** can correct it; entities and history are kept.
 
 ## Entities
+
+### Electricity monitors
 
 Per current sensor (channel), detected during setup — 1, 2, 3, or 4
 channels. The channel count is then locked for that config entry: if a
@@ -199,6 +209,34 @@ One diagnostic entity:
   and the load is just steady; if it stops, the device or network is
   the problem. It stays visible even while the device is unreachable.
 
+### Temperature monitors
+
+- **Channel N Temperature** (°C) — one per sensor row reported by the
+  device (Eyedro documents two). Home Assistant converts the display
+  unit if you prefer °F. Channel names in options rename them, for
+  example "Flow pipe" and "Return pipe". Values outside a broad
+  physical range are rejected rather than displayed.
+
+### Flow meters
+
+- **Channel N Pulse count** — the device's cumulative pulse count
+  since its last reset, one per sensor row (Eyedro documents two).
+- **Channel N Volume** and **Channel N Flow rate** (per minute) —
+  created only when you set **pulses per unit** and the **unit**
+  (litre, gallon, or cubic foot) in the integration options, from
+  the meter's spec plate (for example 1000 pulses per litre). Volume
+  is pulse count divided by pulses per unit. Flow rate is worked out
+  from the pulse change between polls; it shows unknown — not zero —
+  on the first poll, after a device reset, and after an offline gap,
+  because the rate over those intervals is not known. Pulse count
+  and volume keep counting across gaps and resets, and Home
+  Assistant statistics handle the reset.
+
+Temperature and flow entries also get the **Last successful update**
+diagnostic entity and channel names. Cost, energy, high-power
+alerts, and the dashboard card are electricity features and do not
+appear on temperature or flow entries.
+
 ## Coming from the YAML workaround?
 
 Everything in the community thread's YAML (and its Node-RED flow) is in
@@ -224,7 +262,8 @@ and never parallel bursts).
 
 ## Dashboard card — pick your design
 
-The integration ships with its own dashboard card. No extra download,
+The card is for electricity monitors. The integration ships with its
+own dashboard card. No extra download,
 no YAML: install or update the integration, restart Home Assistant,
 and the card is there.
 
@@ -394,9 +433,10 @@ button above is the way — it needs no restart and turns itself off.
   again on port 80 and 8080, or once by hostname and once by IP. Use
   **Reconfigure** on the existing entry if its address changed.
 - **Invalid response:** something answered at that address, but it was not
-  plausible Eyedro data — most likely the wrong IP or port, an unsupported
-  model, or a channel count different from setup. If the hardware/channel
-  count legitimately changed, use **Reconfigure**.
+  plausible Eyedro data for the device type picked — most likely the
+  wrong IP or port, the wrong device type, an unsupported model, or a
+  channel count different from setup. If the hardware, channel count,
+  or device type legitimately changed, use **Reconfigure**.
 - **Entities unavailable:** the device stopped answering. Check power and
   Wi-Fi; entities recover on their own when it returns.
 - **Energy totals look low after an outage:** by design — offline time is
@@ -407,6 +447,10 @@ button above is the way — it needs no restart and turns itself off.
 - Eyedro local API: <https://eyedro.com/local-api-data-integration/>
 - Eyedro `/getdata` sample code:
   <https://eyedro.com/eyedro-getdata-api-command-sample-code/>
+- Eyedro temperature meter local API:
+  <https://eyedro.com/docs/temperature-meter-product-guide/local-api/>
+- Eyedro flow meter local API:
+  <https://eyedro.com/docs/flow-meter-product-guide/local-api/>
 - Community request this answers:
   <https://community.home-assistant.io/t/integration-request-eyedro-solar-ready-home-wifi-energy-monitor-eyefi-2/246656>
 

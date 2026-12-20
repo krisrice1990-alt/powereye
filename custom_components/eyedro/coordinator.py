@@ -28,7 +28,6 @@ from homeassistant.util import dt as dt_util
 
 from .api import (
     AggregateReading,
-    ChannelReading,
     EyedroClient,
     EyedroError,
     aggregate_readings,
@@ -37,16 +36,21 @@ from .api import (
 )
 from .alerts import ThresholdMonitor
 from .const import (
+    DEVICE_TYPE_ELECTRICITY,
+    DEVICE_TYPE_FLOW,
+    DEVICE_TYPE_TEMPERATURE,
     DOMAIN,
     EVENT_DEVICE_OFFLINE,
     EVENT_DEVICE_ONLINE,
     EVENT_HIGH_POWER,
     EVENT_HIGH_POWER_CLEARED,
+    FLOW_UNIT_LITRE,
     MIN_ENERGY_GAP,
 )
 from .cost import CostTracker
 from .device_lock import async_device_lock
 from .energy import EnergyIntegrator
+from .flow import FlowRateTracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,8 +59,8 @@ _LOGGER = logging.getLogger(__name__)
 _MAX_BACKOFF_SECONDS = 300
 
 
-class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
-    """Poll one Eyedro device and integrate total energy."""
+class EyedroCoordinator(DataUpdateCoordinator[list]):
+    """Poll one Eyedro device (electricity, temperature, or flow)."""
 
     def __init__(
         self,
@@ -88,6 +92,9 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
         winter_peak_price: float = 0.0,
         winter_offpeak_price: float = 0.0,
         high_power_threshold_w: float = 0.0,
+        device_type: str = DEVICE_TYPE_ELECTRICITY,
+        pulses_per_unit: float = 0.0,
+        flow_unit: str = FLOW_UNIT_LITRE,
     ) -> None:
         super().__init__(
             hass,
@@ -101,6 +108,9 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
         )
         self.entry = entry
         self.client = client
+        self.device_type = device_type
+        self.pulses_per_unit = pulses_per_unit
+        self.flow_unit = flow_unit
         self.expected_channel_count = expected_channel_count
         self._lock_hosts = lock_hosts or (client.host,)
         self._base_interval = scan_interval
@@ -144,6 +154,11 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
             winter_offpeak_price=winter_offpeak_price,
         )
         self.threshold = ThresholdMonitor(high_power_threshold_w)
+        # Flow-rate trackers, one per sensor row, created as rows are
+        # seen. Same gap rule as energy: a long outage yields no rate
+        # rather than an invented average.
+        self._flow_max_gap = max(MIN_ENERGY_GAP, scan_interval * 3)
+        self.flow_trackers: list[FlowRateTracker] = []
         self._was_online = False
 
     @property
@@ -153,10 +168,21 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
 
     @property
     def aggregates(self) -> AggregateReading | None:
-        """Whole-device aggregates from the latest successful poll."""
-        if not self.data:
+        """Whole-device aggregates from the latest successful poll.
+
+        Electricity only; temperature/flow entries have no aggregates.
+        """
+        if self.device_type != DEVICE_TYPE_ELECTRICITY or not self.data:
             return None
         return aggregate_readings(self.data)
+
+    def flow_rate_per_minute(self, index: int) -> float | None:
+        """Volume-per-minute rate for one flow sensor, or None."""
+        if index >= len(self.flow_trackers):
+            return None
+        return self.flow_trackers[index].rate_per_minute(
+            self.pulses_per_unit
+        )
 
     @property
     def total_power_w(self) -> float | None:
@@ -172,8 +198,38 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
         stored error text was scrubbed when it was recorded.
         """
         aggregates = self.aggregates
+        is_electricity = self.device_type == DEVICE_TYPE_ELECTRICITY
+        if self.device_type == DEVICE_TYPE_TEMPERATURE:
+            latest_readings = [
+                {
+                    "channel": index + 1,
+                    "temperature_c": reading.temperature_c,
+                }
+                for index, reading in enumerate(self.data or [])
+            ]
+        elif self.device_type == DEVICE_TYPE_FLOW:
+            latest_readings = [
+                {
+                    "channel": index + 1,
+                    "pulse_count": reading.pulse_count,
+                    "flow_rate_per_minute": self.flow_rate_per_minute(index),
+                }
+                for index, reading in enumerate(self.data or [])
+            ]
+        else:
+            latest_readings = [
+                {
+                    "channel": index + 1,
+                    "power_w": reading.power_w,
+                    "voltage_v": reading.voltage_v,
+                    "current_a": reading.current_a,
+                    "power_factor": reading.power_factor,
+                }
+                for index, reading in enumerate(self.data or [])
+            ]
         return {
             "connection": {
+                "device_type": self.device_type,
                 "port": self.client.port,
                 "poll_interval_seconds": self._base_interval,
                 "current_interval_seconds": (
@@ -198,16 +254,15 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
                 "channel_count": len(self.data) if self.data else 0,
                 "expected_channel_count": self.expected_channel_count,
             },
-            "latest_readings": [
+            "latest_readings": latest_readings,
+            "flow": (
                 {
-                    "channel": index + 1,
-                    "power_w": reading.power_w,
-                    "voltage_v": reading.voltage_v,
-                    "current_a": reading.current_a,
-                    "power_factor": reading.power_factor,
+                    "pulses_per_unit": self.pulses_per_unit,
+                    "unit": self.flow_unit,
                 }
-                for index, reading in enumerate(self.data or [])
-            ],
+                if self.device_type == DEVICE_TYPE_FLOW
+                else None
+            ),
             "aggregates": (
                 {
                     "total_power_w": aggregates.total_power_w,
@@ -220,11 +275,15 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
                 if aggregates is not None
                 else None
             ),
-            "energy_totals_kwh": {
-                "imported": self.energy.imported_kwh,
-                "exported": self.energy.exported_kwh,
-                "net_total": self.energy.net_kwh,
-            },
+            "energy_totals_kwh": (
+                {
+                    "imported": self.energy.imported_kwh,
+                    "exported": self.energy.exported_kwh,
+                    "net_total": self.energy.net_kwh,
+                }
+                if is_electricity
+                else None
+            ),
             "cost": {
                 "enabled": self.cost.enabled,
                 "import_price_per_kwh": self.cost.import_price,
@@ -266,11 +325,17 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
                 ),
                 "today": self.cost.cost_today,
                 "this_month": self.cost.cost_month,
-            },
-            "high_power_alert": {
-                "threshold_w": self.threshold.threshold_w,
-                "active": self.threshold.is_on,
-            },
+            }
+            if is_electricity
+            else None,
+            "high_power_alert": (
+                {
+                    "threshold_w": self.threshold.threshold_w,
+                    "active": self.threshold.is_on,
+                }
+                if is_electricity
+                else None
+            ),
         }
 
     def _fire_event(self, event_type: str, **data: Any) -> None:
@@ -300,7 +365,7 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
                 threshold_w=self.threshold.threshold_w,
             )
 
-    async def _async_update_data(self) -> list[ChannelReading]:
+    async def _async_update_data(self) -> list:
         self.last_attempt_time = datetime.now(timezone.utc)
         try:
             async with async_device_lock(self.hass, self._lock_hosts):
@@ -353,28 +418,56 @@ class EyedroCoordinator(DataUpdateCoordinator[list[ChannelReading]]):
         self.last_error_type = None
         self.last_success_time = datetime.now(timezone.utc)
         self.update_interval = timedelta(seconds=self._base_interval)
-        total_power = sum(reading.power_w for reading in readings)
-        imported_before = self.energy.imported_kwh
-        exported_before = self.energy.exported_kwh
-        self.energy.update(total_power, time.monotonic())
-        if self.cost.enabled:
-            self.cost.update(
-                self.energy.imported_kwh - imported_before,
-                self.energy.exported_kwh - exported_before,
-                dt_util.now(),
-            )
-        self._update_threshold(total_power)
         # One summary line per poll at debug: enough to follow the
-        # device live, without a line per entity.
-        _LOGGER.debug(
-            "Eyedro poll ok: %d channel(s), total %.0f W, energy "
-            "imported %.3f kWh / exported %.3f kWh / net %.3f kWh, "
-            "next poll in %d s",
-            len(readings),
-            total_power,
-            self.energy.imported_kwh,
-            self.energy.exported_kwh,
-            self.energy.net_kwh,
-            self._base_interval,
-        )
+        # device live, without a line per entity. Energy integration,
+        # cost, and the high-power alert are electricity-only; flow
+        # feeds the rate trackers; temperature needs nothing extra.
+        if self.device_type == DEVICE_TYPE_FLOW:
+            now = time.monotonic()
+            while len(self.flow_trackers) < len(readings):
+                self.flow_trackers.append(
+                    FlowRateTracker(max_gap_seconds=self._flow_max_gap)
+                )
+            for tracker, reading in zip(self.flow_trackers, readings):
+                tracker.update(reading.pulse_count, now)
+            _LOGGER.debug(
+                "Eyedro poll ok: %d flow sensor(s), pulse count(s) %s, "
+                "next poll in %d s",
+                len(readings),
+                ", ".join(str(reading.pulse_count) for reading in readings),
+                self._base_interval,
+            )
+        elif self.device_type == DEVICE_TYPE_TEMPERATURE:
+            _LOGGER.debug(
+                "Eyedro poll ok: %d temperature sensor(s), %s, "
+                "next poll in %d s",
+                len(readings),
+                ", ".join(
+                    f"{reading.temperature_c:.2f} °C" for reading in readings
+                ),
+                self._base_interval,
+            )
+        else:
+            total_power = sum(reading.power_w for reading in readings)
+            imported_before = self.energy.imported_kwh
+            exported_before = self.energy.exported_kwh
+            self.energy.update(total_power, time.monotonic())
+            if self.cost.enabled:
+                self.cost.update(
+                    self.energy.imported_kwh - imported_before,
+                    self.energy.exported_kwh - exported_before,
+                    dt_util.now(),
+                )
+            self._update_threshold(total_power)
+            _LOGGER.debug(
+                "Eyedro poll ok: %d channel(s), total %.0f W, energy "
+                "imported %.3f kWh / exported %.3f kWh / net %.3f kWh, "
+                "next poll in %d s",
+                len(readings),
+                total_power,
+                self.energy.imported_kwh,
+                self.energy.exported_kwh,
+                self.energy.net_kwh,
+                self._base_interval,
+            )
         return readings

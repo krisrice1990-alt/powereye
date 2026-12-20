@@ -20,7 +20,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import format_host_for_url
-from .const import DEFAULT_NAME, DOMAIN
+from .const import DEFAULT_NAME, DEVICE_TYPE_ELECTRICITY, DOMAIN
 from .coordinator import EyedroCoordinator
 from .identity import stable_device_id
 
@@ -32,7 +32,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up the high-power binary sensor if a threshold is set."""
     coordinator: EyedroCoordinator = hass.data[DOMAIN][entry.entry_id]
-    if coordinator.threshold.enabled:
+    # High-power alerts are electricity-only.
+    if (
+        coordinator.device_type == DEVICE_TYPE_ELECTRICITY
+        and coordinator.threshold.enabled
+    ):
         async_add_entities([EyedroHighPowerSensor(coordinator, entry)])
 
 

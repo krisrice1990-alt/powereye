@@ -22,6 +22,9 @@ from homeassistant.const import (
     UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfPower,
+    UnitOfTemperature,
+    UnitOfVolume,
+    UnitOfVolumeFlowRate,
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -31,8 +34,18 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .api import AggregateReading, ChannelReading, format_host_for_url
-from .const import DEFAULT_NAME, DOMAIN, OPT_CHANNEL_NAME
+from .const import (
+    DEFAULT_NAME,
+    DEVICE_TYPE_ELECTRICITY,
+    DEVICE_TYPE_FLOW,
+    DEVICE_TYPE_TEMPERATURE,
+    DOMAIN,
+    FLOW_UNIT_CUBIC_FOOT,
+    FLOW_UNIT_GALLON,
+    OPT_CHANNEL_NAME,
+)
 from .coordinator import EyedroCoordinator
+from .flow import pulse_volume
 from .identity import stable_device_id
 
 
@@ -144,9 +157,40 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Eyedro sensors, adding channels if the row count grows."""
+    """Set up Eyedro sensors for the entry's device type.
+
+    Electricity entries get the full channel/aggregate/energy/cost
+    set. Temperature entries get one temperature sensor per row.
+    Flow entries get a pulse-count sensor per row, plus volume and
+    flow-rate sensors when pulses-per-unit is set in options.
+    Electricity-only entities never appear on the other types.
+    """
     coordinator: EyedroCoordinator = hass.data[DOMAIN][entry.entry_id]
     known_channels: set[int] = set()
+
+    def _channel_entities(index: int) -> list[SensorEntity]:
+        if coordinator.device_type == DEVICE_TYPE_TEMPERATURE:
+            return [EyedroTemperatureSensor(coordinator, entry, index)]
+        if coordinator.device_type == DEVICE_TYPE_FLOW:
+            entities: list[SensorEntity] = [
+                EyedroFlowSensor(coordinator, entry, index, kind="pulses")
+            ]
+            # Volume/rate exist only when the user told us what one
+            # pulse means — no invented conversion, no dead entities.
+            if coordinator.pulses_per_unit > 0:
+                entities.append(
+                    EyedroFlowSensor(
+                        coordinator, entry, index, kind="volume"
+                    )
+                )
+                entities.append(
+                    EyedroFlowSensor(coordinator, entry, index, kind="rate")
+                )
+            return entities
+        return [
+            EyedroChannelSensor(coordinator, entry, index, description)
+            for description in CHANNEL_DESCRIPTIONS
+        ]
 
     @callback
     def _add_new_channels() -> None:
@@ -157,42 +201,65 @@ async def async_setup_entry(
             if index in known_channels:
                 continue
             known_channels.add(index)
-            new_entities.extend(
-                EyedroChannelSensor(coordinator, entry, index, description)
-                for description in CHANNEL_DESCRIPTIONS
-            )
+            new_entities.extend(_channel_entities(index))
         if new_entities:
             async_add_entities(new_entities)
 
     _add_new_channels()
-    async_add_entities(
-        [
-            *(
-                EyedroAggregateSensor(coordinator, entry, description)
-                for description in AGGREGATE_DESCRIPTIONS
-            ),
-            EyedroEnergySensor(coordinator, entry, kind="imported"),
-            EyedroEnergySensor(coordinator, entry, kind="exported"),
-            EyedroEnergySensor(coordinator, entry, kind="total"),
-            EyedroLastUpdateSensor(coordinator, entry),
-            # Cost sensors exist only when the user set a price in
-            # options — no dead entities for everyone else. Setting
-            # a price reloads the entry and creates them.
-            *(
-                [
-                    EyedroCostSensor(coordinator, entry, kind="per_hour"),
-                    EyedroCostSensor(coordinator, entry, kind="today"),
-                    EyedroCostSensor(coordinator, entry, kind="month"),
-                    EyedroCostSensor(
-                        coordinator, entry, kind="current_rate"
-                    ),
-                ]
-                if coordinator.cost.enabled
-                else []
-            ),
-        ]
-    )
+    if coordinator.device_type == DEVICE_TYPE_ELECTRICITY:
+        async_add_entities(
+            [
+                *(
+                    EyedroAggregateSensor(coordinator, entry, description)
+                    for description in AGGREGATE_DESCRIPTIONS
+                ),
+                EyedroEnergySensor(coordinator, entry, kind="imported"),
+                EyedroEnergySensor(coordinator, entry, kind="exported"),
+                EyedroEnergySensor(coordinator, entry, kind="total"),
+                EyedroLastUpdateSensor(coordinator, entry),
+                # Cost sensors exist only when the user set a price in
+                # options — no dead entities for everyone else. Setting
+                # a price reloads the entry and creates them.
+                *(
+                    [
+                        EyedroCostSensor(
+                            coordinator, entry, kind="per_hour"
+                        ),
+                        EyedroCostSensor(coordinator, entry, kind="today"),
+                        EyedroCostSensor(coordinator, entry, kind="month"),
+                        EyedroCostSensor(
+                            coordinator, entry, kind="current_rate"
+                        ),
+                    ]
+                    if coordinator.cost.enabled
+                    else []
+                ),
+            ]
+        )
+    else:
+        async_add_entities([EyedroLastUpdateSensor(coordinator, entry)])
     entry.async_on_unload(coordinator.async_add_listener(_add_new_channels))
+
+
+_DEVICE_MODELS = {
+    DEVICE_TYPE_ELECTRICITY: "Energy Monitor",
+    DEVICE_TYPE_TEMPERATURE: "Temperature Monitor",
+    DEVICE_TYPE_FLOW: "Flow Meter",
+}
+
+
+def _channel_label(entry: ConfigEntry, channel_index: int) -> str:
+    """Display label for a sensor row: user channel name or "Channel N".
+
+    Optional user channel name (options), the local equivalent of
+    MyEyedro cloud alias naming. Only the display name changes:
+    unique IDs never move, and the entity registry keeps existing
+    entity IDs, so history/automations survive a rename.
+    """
+    custom = (
+        entry.options.get(OPT_CHANNEL_NAME.format(channel_index + 1)) or ""
+    ).strip()
+    return custom or f"Channel {channel_index + 1}"
 
 
 class EyedroBaseSensor(CoordinatorEntity[EyedroCoordinator], SensorEntity):
@@ -211,7 +278,9 @@ class EyedroBaseSensor(CoordinatorEntity[EyedroCoordinator], SensorEntity):
             identifiers={(DOMAIN, self._device_id)},
             name=name,
             manufacturer="Eyedro",
-            model="Energy Monitor",
+            model=_DEVICE_MODELS.get(
+                coordinator.device_type, "Energy Monitor"
+            ),
             configuration_url=(
                 f"http://{format_host_for_url(entry.data[CONF_HOST])}"
                 f":{entry.data[CONF_PORT]}"
@@ -237,16 +306,7 @@ class EyedroChannelSensor(EyedroBaseSensor):
         self._attr_unique_id = (
             f"{self._device_id}_channel_{channel_index + 1}_{description.key}"
         )
-        # Optional user channel name (options), the local equivalent
-        # of MyEyedro cloud alias naming. Only the display name
-        # changes: unique IDs never move, and the entity registry
-        # keeps existing entity IDs, so history/automations survive
-        # a rename. New installs get entity IDs from the custom name.
-        custom = (
-            entry.options.get(OPT_CHANNEL_NAME.format(channel_index + 1))
-            or ""
-        ).strip()
-        label = custom or f"Channel {channel_index + 1}"
+        label = _channel_label(entry, channel_index)
         self._attr_name = f"{label} {description.name}"
 
     @property
@@ -263,6 +323,135 @@ class EyedroChannelSensor(EyedroBaseSensor):
             return None
         reading = self.coordinator.data[self._channel_index]
         return self.entity_description.value_fn(reading)
+
+
+class EyedroTemperatureSensor(EyedroBaseSensor):
+    """One temperature sensor row, in °C (HA converts for display)."""
+
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_suggested_display_precision = 1
+
+    def __init__(
+        self,
+        coordinator: EyedroCoordinator,
+        entry: ConfigEntry,
+        channel_index: int,
+    ) -> None:
+        super().__init__(coordinator, entry)
+        self._channel_index = channel_index
+        self._attr_unique_id = (
+            f"{self._device_id}_channel_{channel_index + 1}_temperature"
+        )
+        label = _channel_label(entry, channel_index)
+        self._attr_name = f"{label} Temperature"
+
+    @property
+    def available(self) -> bool:
+        return (
+            super().available
+            and self.coordinator.data is not None
+            and self._channel_index < len(self.coordinator.data)
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        if not self.available:
+            return None
+        return self.coordinator.data[self._channel_index].temperature_c
+
+
+# Flow unit choices (options) mapped to HA units. Volume and rate
+# always use the same base unit the user picked.
+_FLOW_VOLUME_UNITS = {
+    FLOW_UNIT_GALLON: UnitOfVolume.GALLONS,
+    FLOW_UNIT_CUBIC_FOOT: UnitOfVolume.CUBIC_FEET,
+}
+_FLOW_RATE_UNITS = {
+    FLOW_UNIT_GALLON: UnitOfVolumeFlowRate.GALLONS_PER_MINUTE,
+    FLOW_UNIT_CUBIC_FOOT: UnitOfVolumeFlowRate.CUBIC_FEET_PER_MINUTE,
+}
+
+
+class EyedroFlowSensor(EyedroBaseSensor):
+    """One flow sensor row: pulse count, volume, or flow rate.
+
+    Pulse count is the device's cumulative count since its last
+    reset, ``total_increasing`` so statistics treat a reset
+    correctly. Volume is count / pulses-per-unit (user option),
+    also ``total_increasing``. Flow rate is derived from the pulse
+    delta between polls (see flow.py): unknown — not zero, not
+    invented — on the first poll, after a reset, and after a gap.
+    """
+
+    def __init__(
+        self,
+        coordinator: EyedroCoordinator,
+        entry: ConfigEntry,
+        channel_index: int,
+        *,
+        kind: str,
+    ) -> None:
+        super().__init__(coordinator, entry)
+        if kind not in ("pulses", "volume", "rate"):
+            raise ValueError(f"unknown flow kind: {kind}")
+        self._kind = kind
+        self._channel_index = channel_index
+        label = _channel_label(entry, channel_index)
+        if kind == "pulses":
+            self._attr_name = f"{label} Pulse count"
+            self._attr_unique_id = (
+                f"{self._device_id}_channel_{channel_index + 1}_pulse_count"
+            )
+            self._attr_state_class = SensorStateClass.TOTAL_INCREASING
+            self._attr_native_unit_of_measurement = "pulses"
+            self._attr_suggested_display_precision = 0
+        elif kind == "volume":
+            self._attr_name = f"{label} Volume"
+            self._attr_unique_id = (
+                f"{self._device_id}_channel_{channel_index + 1}_volume"
+            )
+            self._attr_device_class = SensorDeviceClass.VOLUME
+            self._attr_state_class = SensorStateClass.TOTAL_INCREASING
+            self._attr_native_unit_of_measurement = _FLOW_VOLUME_UNITS.get(
+                coordinator.flow_unit, UnitOfVolume.LITERS
+            )
+            self._attr_suggested_display_precision = 2
+        else:
+            self._attr_name = f"{label} Flow rate"
+            self._attr_unique_id = (
+                f"{self._device_id}_channel_{channel_index + 1}_flow_rate"
+            )
+            self._attr_device_class = SensorDeviceClass.VOLUME_FLOW_RATE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+            self._attr_native_unit_of_measurement = _FLOW_RATE_UNITS.get(
+                coordinator.flow_unit, UnitOfVolumeFlowRate.LITERS_PER_MINUTE
+            )
+            self._attr_suggested_display_precision = 2
+
+    @property
+    def available(self) -> bool:
+        return (
+            super().available
+            and self.coordinator.data is not None
+            and self._channel_index < len(self.coordinator.data)
+        )
+
+    @property
+    def native_value(self) -> float | int | None:
+        if not self.available:
+            return None
+        pulse_count = self.coordinator.data[
+            self._channel_index
+        ].pulse_count
+        if self._kind == "pulses":
+            return pulse_count
+        if self._kind == "volume":
+            return pulse_volume(
+                pulse_count, self.coordinator.pulses_per_unit
+            )
+        return self.coordinator.flow_rate_per_minute(self._channel_index)
 
 
 class EyedroAggregateSensor(EyedroBaseSensor):

@@ -4,13 +4,39 @@ DOMAIN = "eyedro"
 
 # Keep in step with manifest.json "version"; used to cache-bust the
 # bundled dashboard card script after upgrades.
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 CONF_HOST = "host"
 CONF_PORT = "port"
 CONF_NAME = "name"
 CONF_DEVICE_ID = "device_id"
 CONF_CHANNEL_COUNT = "channel_count"
+CONF_DEVICE_TYPE = "device_type"
+
+# Device types. Electricity is the original (and the default for every
+# entry created before device types existed, so old entries need no
+# migration). Temperature and flow meters answer /getdata with
+# single-value rows that look identical to each other, so the user's
+# choice here is what decides how a response is parsed — the
+# integration never guesses which one a device is.
+DEVICE_TYPE_ELECTRICITY = "electricity"
+DEVICE_TYPE_TEMPERATURE = "temperature"
+DEVICE_TYPE_FLOW = "flow"
+DEVICE_TYPES = (
+    DEVICE_TYPE_ELECTRICITY,
+    DEVICE_TYPE_TEMPERATURE,
+    DEVICE_TYPE_FLOW,
+)
+
+
+def device_type_from_data(data) -> str:
+    """Device type stored in entry data; electricity when absent/invalid.
+
+    Entries created before v0.4.0 have no device_type key and are all
+    electricity monitors, so they keep working untouched.
+    """
+    value = data.get(CONF_DEVICE_TYPE) if isinstance(data, dict) else None
+    return value if value in DEVICE_TYPES else DEVICE_TYPE_ELECTRICITY
 
 # Options keys (entry.options, set in the options flow).
 OPT_SCAN_INTERVAL = "scan_interval"
@@ -43,6 +69,16 @@ PLAN_FLAT = "flat"
 PLAN_TIME_OF_USE = "time_of_use"
 PLAN_TIERED = "tiered"
 OPT_HIGH_POWER_THRESHOLD = "high_power_threshold_w"
+# Flow meters: pulses per unit of volume, from the meter's spec plate
+# (for example 1000 pulses per litre). 0/unset = pulse count only, no
+# volume or flow-rate entities. The unit is the user's choice; the
+# integration cannot know what one pulse means on their meter.
+OPT_PULSES_PER_UNIT = "pulses_per_unit"
+OPT_FLOW_UNIT = "flow_unit"
+FLOW_UNIT_LITRE = "litre"
+FLOW_UNIT_GALLON = "gallon"
+FLOW_UNIT_CUBIC_FOOT = "cubic_foot"
+FLOW_UNITS = (FLOW_UNIT_LITRE, FLOW_UNIT_GALLON, FLOW_UNIT_CUBIC_FOOT)
 # Channel display names: channel_1_name .. channel_4_name.
 OPT_CHANNEL_NAME = "channel_{}_name"
 

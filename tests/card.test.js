@@ -150,3 +150,20 @@ test("statistics: hourly bars, today total, demand from 5-min rows", () => {
   assert.deepEqual(helpers.demandFromStatistics(rows), { min: 100, max: 2497 });
   assert.equal(helpers.todayFromStatistics([]), null);
 });
+
+test("discoverEntities with only temperature/flow entities finds no power group", () => {
+  const states = {};
+  for (const suffix of [
+    "channel_1_temperature",
+    "channel_2_temperature",
+    "channel_1_pulse_count",
+    "channel_1_volume",
+    "channel_1_flow_rate",
+    "last_successful_update",
+  ]) {
+    states[`sensor.eyedro_${suffix}`] = { state: "1", attributes: {} };
+  }
+  const found = helpers.discoverEntities(states, {});
+  assert.equal(found.total_power, undefined);
+  assert.deepEqual(found.channels, []);
+});

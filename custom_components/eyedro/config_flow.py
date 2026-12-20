@@ -46,16 +46,23 @@ from .api import (
 from .const import (
     CONF_CHANNEL_COUNT,
     CONF_DEVICE_ID,
+    CONF_DEVICE_TYPE,
     DEFAULT_NAME,
+    DEVICE_TYPE_ELECTRICITY,
+    DEVICE_TYPE_FLOW,
+    DEVICE_TYPES,
     DEFAULT_PORTS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    FLOW_UNITS,
+    FLOW_UNIT_LITRE,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
     OPT_BILLING_DAY,
     OPT_CHANNEL_NAME,
     OPT_DAILY_CHARGE,
     OPT_EXPORT_PRICE,
+    OPT_FLOW_UNIT,
     OPT_HIGH_POWER_THRESHOLD,
     OPT_IMPORT_PRICE,
     OPT_OFFPEAK_PRICE,
@@ -63,6 +70,7 @@ from .const import (
     OPT_PEAK_PRICE,
     OPT_PEAK_START_HOUR,
     OPT_PLAN_TYPE,
+    OPT_PULSES_PER_UNIT,
     OPT_SCAN_INTERVAL,
     OPT_SUMMER_IMPORT_PRICE,
     OPT_SUMMER_OFFPEAK_PRICE,
@@ -80,6 +88,7 @@ from .const import (
     PLAN_TIERED,
     PLAN_TIME_OF_USE,
     REQUEST_TIMEOUT,
+    device_type_from_data,
 )
 from .device_lock import async_config_entry_lock, async_device_lock
 from .identity import async_resolve_host, hosts_are_same, stable_device_id
@@ -180,12 +189,16 @@ async def _async_validate(
     port: int | None,
     *,
     lock_hosts: tuple[str, ...] = (),
+    device_type: str = DEVICE_TYPE_ELECTRICITY,
 ) -> tuple[int | None, int | None, str | None]:
     """Fetch /getdata once per candidate port.
 
     Returns (working_port, channel_count, None) or (None, None, error_key).
     Ports are tried one at a time, never in parallel, and the whole
     validation holds the per-host lock so it cannot overlap polling.
+    The response must match the chosen device type's shape: picking
+    electricity for a temperature meter (or the reverse) fails here
+    with invalid_response instead of creating wrong entities.
     """
     session = async_get_clientsession(hass)
     saw_invalid = False
@@ -202,7 +215,13 @@ async def _async_validate(
         lock_keys.update(await async_resolve_host(lock_host))
     async with async_device_lock(hass, lock_keys):
         for candidate in candidates:
-            client = EyedroClient(session, host, candidate, timeout=REQUEST_TIMEOUT)
+            client = EyedroClient(
+                session,
+                host,
+                candidate,
+                timeout=REQUEST_TIMEOUT,
+                device_type=device_type,
+            )
             try:
                 readings = await client.async_fetch()
             except EyedroInvalidResponseError as err:
@@ -248,11 +267,21 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            device_type = user_input.get(
+                CONF_DEVICE_TYPE, DEVICE_TYPE_ELECTRICITY
+            )
             try:
                 host = normalize_host(user_input[CONF_HOST])
             except EyedroInvalidHostError:
                 errors["base"] = "invalid_host"
             else:
+                if device_type not in DEVICE_TYPES:
+                    errors["base"] = "invalid_device_type"
+                    return self.async_show_form(
+                        step_id="user",
+                        data_schema=self._user_schema(),
+                        errors=errors,
+                    )
                 reservation_token = uuid.uuid4().hex
                 duplicate, addresses = await _async_is_duplicate(
                     self.hass, host, reservation_token=reservation_token
@@ -262,7 +291,10 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
                 _reserve_host(self.hass, reservation_token, host, addresses)
                 try:
                     port, channel_count, error = await _async_validate(
-                        self.hass, host, user_input.get(CONF_PORT)
+                        self.hass,
+                        host,
+                        user_input.get(CONF_PORT),
+                        device_type=device_type,
                     )
                 except BaseException:
                     _finish_host_reservation(
@@ -285,6 +317,7 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
                             CONF_NAME: name,
                             CONF_DEVICE_ID: device_id,
                             CONF_CHANNEL_COUNT: channel_count,
+                            CONF_DEVICE_TYPE: device_type,
                         },
                     )
                 _finish_host_reservation(
@@ -294,16 +327,29 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_HOST): str,
-                    vol.Optional(CONF_PORT): vol.All(
-                        vol.Coerce(int), vol.Range(min=1, max=65535)
-                    ),
-                    vol.Optional(CONF_NAME, default=DEFAULT_NAME): str,
-                }
-            ),
+            data_schema=self._user_schema(),
             errors=errors,
+        )
+
+    @staticmethod
+    def _user_schema() -> vol.Schema:
+        return vol.Schema(
+            {
+                vol.Required(
+                    CONF_DEVICE_TYPE, default=DEVICE_TYPE_ELECTRICITY
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(DEVICE_TYPES),
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key="device_type",
+                    )
+                ),
+                vol.Required(CONF_HOST): str,
+                vol.Optional(CONF_PORT): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=65535)
+                ),
+                vol.Optional(CONF_NAME, default=DEFAULT_NAME): str,
+            }
         )
 
     async def async_step_reconfigure(
@@ -320,11 +366,24 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
+            # Device type can be corrected here too (for example a
+            # temperature meter first added as electricity); identity
+            # and history are preserved either way.
+            device_type = user_input.get(
+                CONF_DEVICE_TYPE, device_type_from_data(entry.data)
+            )
             try:
                 host = normalize_host(user_input[CONF_HOST])
             except EyedroInvalidHostError:
                 errors["base"] = "invalid_host"
             else:
+                if device_type not in DEVICE_TYPES:
+                    errors["base"] = "invalid_device_type"
+                    return self.async_show_form(
+                        step_id="reconfigure",
+                        data_schema=self._reconfigure_schema(entry),
+                        errors=errors,
+                    )
                 reservation_token = uuid.uuid4().hex
                 duplicate, addresses = await _async_is_duplicate(
                     self.hass,
@@ -343,6 +402,7 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
                         host,
                         user_input.get(CONF_PORT),
                         lock_hosts=lock_hosts,
+                        device_type=device_type,
                     )
                 except BaseException:
                     _finish_host_reservation(
@@ -362,6 +422,7 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
                                 entry.data, entry.unique_id, entry.entry_id
                             ),
                             CONF_CHANNEL_COUNT: channel_count,
+                            CONF_DEVICE_TYPE: device_type,
                         },
                     )
                     # The entry update listener reloads a loaded entry.
@@ -379,15 +440,29 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str,
-                    vol.Optional(CONF_PORT, default=entry.data[CONF_PORT]): vol.All(
-                        vol.Coerce(int), vol.Range(min=1, max=65535)
-                    ),
-                }
-            ),
+            data_schema=self._reconfigure_schema(entry),
             errors=errors,
+        )
+
+    @staticmethod
+    def _reconfigure_schema(entry) -> vol.Schema:
+        return vol.Schema(
+            {
+                vol.Required(
+                    CONF_DEVICE_TYPE,
+                    default=device_type_from_data(entry.data),
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(DEVICE_TYPES),
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key="device_type",
+                    )
+                ),
+                vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str,
+                vol.Optional(CONF_PORT, default=entry.data[CONF_PORT]): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=65535)
+                ),
+            }
         )
 
     @staticmethod
@@ -397,18 +472,23 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class EyedroOptionsFlow(OptionsFlow):
-    """Poll interval, cost prices, alert threshold, channel names.
+    """Options, by device type.
 
-    Prices/threshold/names are the local equivalents of the MyEyedro
-    cloud bill, alert-profile, and alias settings. Everything is
-    optional: no price means no cost sensors, no threshold means no
-    alert binary sensor, blank channel names keep "Channel N".
+    Electricity: poll interval, cost prices, alert threshold, channel
+    names. Prices/threshold/names are the local equivalents of the
+    MyEyedro cloud bill, alert-profile, and alias settings.
+    Temperature: poll interval and channel names. Flow: poll
+    interval, pulses-per-unit, unit, and channel names. Everything
+    is optional: no price means no cost sensors, no threshold means
+    no alert binary sensor, no pulses-per-unit means pulse count
+    only, blank channel names keep "Channel N".
     """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         entry = self.config_entry
+        device_type = device_type_from_data(entry.data)
         channel_count = entry.data.get(CONF_CHANNEL_COUNT)
         if (
             not isinstance(channel_count, int)
@@ -416,6 +496,27 @@ class EyedroOptionsFlow(OptionsFlow):
             or not 1 <= channel_count <= 4
         ):
             channel_count = 4
+        if user_input is not None and device_type != DEVICE_TYPE_ELECTRICITY:
+            # Preserve any electricity options already stored (device
+            # type corrected in Reconfigure) instead of dropping them.
+            data: dict[str, Any] = dict(entry.options)
+            data[OPT_SCAN_INTERVAL] = int(user_input[OPT_SCAN_INTERVAL])
+            if device_type == DEVICE_TYPE_FLOW:
+                data[OPT_PULSES_PER_UNIT] = float(
+                    user_input.get(OPT_PULSES_PER_UNIT) or 0
+                )
+                flow_unit = user_input.get(OPT_FLOW_UNIT)
+                data[OPT_FLOW_UNIT] = (
+                    flow_unit if flow_unit in FLOW_UNITS else FLOW_UNIT_LITRE
+                )
+            for index in range(1, channel_count + 1):
+                key = OPT_CHANNEL_NAME.format(index)
+                name = (user_input.get(key) or "").strip()
+                if name:
+                    data[key] = name
+                else:
+                    data.pop(key, None)
+            return self.async_create_entry(data=data)
         if user_input is not None:
             data: dict[str, Any] = {
                 OPT_SCAN_INTERVAL: int(user_input[OPT_SCAN_INTERVAL]),
@@ -459,6 +560,10 @@ class EyedroOptionsFlow(OptionsFlow):
             export_price = user_input.get(OPT_EXPORT_PRICE)
             if export_price is not None:
                 data[OPT_EXPORT_PRICE] = float(export_price)
+            # Keep flow settings if this entry was ever a flow meter.
+            for key in (OPT_PULSES_PER_UNIT, OPT_FLOW_UNIT):
+                if key in entry.options:
+                    data[key] = entry.options[key]
             for index in range(1, channel_count + 1):
                 key = OPT_CHANNEL_NAME.format(index)
                 name = (user_input.get(key) or "").strip()
@@ -467,7 +572,58 @@ class EyedroOptionsFlow(OptionsFlow):
             return self.async_create_entry(data=data)
 
         options = entry.options
-        schema: dict[Any, Any] = {
+        if device_type != DEVICE_TYPE_ELECTRICITY:
+            schema: dict[Any, Any] = {
+                vol.Required(
+                    OPT_SCAN_INTERVAL,
+                    default=options.get(
+                        OPT_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                    ),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=MIN_SCAN_INTERVAL,
+                        max=MAX_SCAN_INTERVAL,
+                        step=5,
+                        unit_of_measurement="s",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+            }
+            if device_type == DEVICE_TYPE_FLOW:
+                schema[
+                    vol.Optional(
+                        OPT_PULSES_PER_UNIT,
+                        default=options.get(OPT_PULSES_PER_UNIT, 0),
+                    )
+                ] = NumberSelector(
+                    NumberSelectorConfig(
+                        min=0,
+                        max=1000000,
+                        step=0.001,
+                        mode=NumberSelectorMode.BOX,
+                    )
+                )
+                schema[
+                    vol.Optional(
+                        OPT_FLOW_UNIT,
+                        default=options.get(OPT_FLOW_UNIT, FLOW_UNIT_LITRE),
+                    )
+                ] = SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(FLOW_UNITS),
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key="flow_unit",
+                    )
+                )
+            for index in range(1, channel_count + 1):
+                key = OPT_CHANNEL_NAME.format(index)
+                schema[
+                    vol.Optional(key, default=options.get(key, ""))
+                ] = TextSelector()
+            return self.async_show_form(
+                step_id="init", data_schema=vol.Schema(schema)
+            )
+        schema = {
             vol.Required(
                 OPT_SCAN_INTERVAL,
                 default=options.get(OPT_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),

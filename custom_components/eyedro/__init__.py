@@ -1,6 +1,7 @@
 """The Eyedro integration.
 
-Local polling of an Eyedro energy monitor's documented /getdata API.
+Local polling of an Eyedro monitor's documented /getdata API
+(electricity, temperature, and flow device types).
 No cloud account is used by this integration.
 """
 
@@ -19,6 +20,8 @@ from .const import (
     CONF_CHANNEL_COUNT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    FLOW_UNITS,
+    FLOW_UNIT_LITRE,
     OPT_BILLING_DAY,
     OPT_DAILY_CHARGE,
     OPT_EXPORT_PRICE,
@@ -28,7 +31,9 @@ from .const import (
     OPT_PEAK_END_HOUR,
     OPT_PEAK_PRICE,
     OPT_PEAK_START_HOUR,
+    OPT_FLOW_UNIT,
     OPT_PLAN_TYPE,
+    OPT_PULSES_PER_UNIT,
     OPT_SCAN_INTERVAL,
     OPT_TIER2_PRICE,
     OPT_SUMMER_IMPORT_PRICE,
@@ -43,6 +48,7 @@ from .const import (
     OPT_WINTER_PEAK_PRICE,
     OPT_WINTER_START_MONTH,
     REQUEST_TIMEOUT,
+    device_type_from_data,
 )
 from .coordinator import EyedroCoordinator
 from .frontend import async_register_card
@@ -79,12 +85,16 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Eyedro from a config entry."""
+    # Entries from before v0.4.0 have no device_type and are all
+    # electricity monitors; device_type_from_data defaults them.
+    device_type = device_type_from_data(entry.data)
     try:
         client = EyedroClient(
             async_get_clientsession(hass),
             entry.data[CONF_HOST],
             entry.data[CONF_PORT],
             timeout=REQUEST_TIMEOUT,
+            device_type=device_type,
         )
     except (EyedroInvalidHostError, KeyError, ValueError) as err:
         raise ConfigEntryError(
@@ -147,6 +157,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         winter_peak_price=_option_float(OPT_WINTER_PEAK_PRICE) or 0.0,
         winter_offpeak_price=_option_float(OPT_WINTER_OFFPEAK_PRICE) or 0.0,
         high_power_threshold_w=_option_float(OPT_HIGH_POWER_THRESHOLD) or 0.0,
+        device_type=device_type,
+        pulses_per_unit=_option_float(OPT_PULSES_PER_UNIT) or 0.0,
+        flow_unit=(
+            entry.options.get(OPT_FLOW_UNIT)
+            if entry.options.get(OPT_FLOW_UNIT) in FLOW_UNITS
+            else FLOW_UNIT_LITRE
+        ),
     )
 
     # Raises ConfigEntryNotReady if the device is unreachable at startup,

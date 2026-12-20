@@ -165,6 +165,15 @@ def _install_stubs():
         UnitOfElectricPotential=types.SimpleNamespace(VOLT="V"),
         UnitOfEnergy=types.SimpleNamespace(KILO_WATT_HOUR="kWh"),
         UnitOfPower=types.SimpleNamespace(WATT="W"),
+        UnitOfTemperature=types.SimpleNamespace(CELSIUS="°C"),
+        UnitOfVolume=types.SimpleNamespace(
+            LITERS="L", GALLONS="gal", CUBIC_FEET="ft³"
+        ),
+        UnitOfVolumeFlowRate=types.SimpleNamespace(
+            LITERS_PER_MINUTE="L/min",
+            GALLONS_PER_MINUTE="gal/min",
+            CUBIC_FEET_PER_MINUTE="ft³/min",
+        ),
     )
     _module(
         "homeassistant.core",
@@ -183,6 +192,9 @@ def _install_stubs():
             ENERGY="energy",
             TIMESTAMP="timestamp",
             MONETARY="monetary",
+            TEMPERATURE="temperature",
+            VOLUME="volume",
+            VOLUME_FLOW_RATE="volume_flow_rate",
         ),
         SensorEntity=object,
         SensorEntityDescription=_SensorEntityDescription,
@@ -259,6 +271,7 @@ def _load_package():
         "identity",
         "device_lock",
         "energy",
+        "flow",
         "cost",
         "alerts",
         "coordinator",
@@ -686,6 +699,379 @@ class TestHaWiring(unittest.TestCase):
         self.assertEqual(result["data"]["tax_percent"], 0.0)
         self.assertEqual(result["data"]["summer_start_month"], 6)
         self.assertEqual(result["data"]["winter_start_month"], 11)
+
+
+class TestTemperatureFlowWiring(unittest.TestCase):
+    """Device-type wiring: config flow, entities, options, coordinator."""
+
+    def test_config_flow_temperature_creates_entry(self):
+        hass = FakeHass(
+            session=FakeSession({"data": [[29593], [29553]]})
+        )
+        result = asyncio.run(
+            make_flow(hass).async_step_user(
+                {
+                    "device_type": "temperature",
+                    "host": "192.0.2.20",
+                    "port": 8080,
+                    "name": "Boiler",
+                }
+            )
+        )
+        self.assertEqual(result["type"], "create_entry")
+        self.assertEqual(result["data"]["device_type"], "temperature")
+        self.assertEqual(result["data"]["channel_count"], 2)
+        self.assertEqual(result["data"]["port"], 8080)
+
+    def test_config_flow_flow_creates_entry(self):
+        hass = FakeHass(session=FakeSession({"data": [[24284], [0]]}))
+        result = asyncio.run(
+            make_flow(hass).async_step_user(
+                {
+                    "device_type": "flow",
+                    "host": "192.0.2.21",
+                    "port": 8080,
+                    "name": "Water",
+                }
+            )
+        )
+        self.assertEqual(result["type"], "create_entry")
+        self.assertEqual(result["data"]["device_type"], "flow")
+        self.assertEqual(result["data"]["channel_count"], 2)
+
+    def test_config_flow_wrong_type_shape_rejected(self):
+        # Electricity rows offered as a temperature meter: no entry,
+        # invalid_response, and the other port is not a loophole.
+        hass = FakeHass(
+            session=FakeSession({"data": [[988, 11665, 11800, 1360]]})
+        )
+        result = asyncio.run(
+            make_flow(hass).async_step_user(
+                {
+                    "device_type": "temperature",
+                    "host": "192.0.2.22",
+                    "port": 8080,
+                    "name": "Wrong",
+                }
+            )
+        )
+        self.assertEqual(result["type"], "form")
+        self.assertEqual(result["errors"], {"base": "invalid_response"})
+
+    def test_config_flow_single_value_rejected_as_electricity(self):
+        hass = FakeHass(
+            session=FakeSession({"data": [[29593], [29553]]})
+        )
+        result = asyncio.run(
+            make_flow(hass).async_step_user(
+                {"host": "192.0.2.23", "port": 8080, "name": "Wrong"}
+            )
+        )
+        self.assertEqual(result["type"], "form")
+        self.assertEqual(result["errors"], {"base": "invalid_response"})
+
+    def test_config_flow_invalid_device_type(self):
+        hass = FakeHass()
+        result = asyncio.run(
+            make_flow(hass).async_step_user(
+                {
+                    "device_type": "mesh",
+                    "host": "192.0.2.24",
+                    "name": "Wrong",
+                }
+            )
+        )
+        self.assertEqual(result["errors"], {"base": "invalid_device_type"})
+        self.assertEqual(hass.session.urls, [])
+
+    def test_existing_entry_without_device_type_sets_up_electricity(self):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.10",
+                "port": 80,
+                "name": "Grid",
+                "device_id": "stable-id",
+                "channel_count": 1,
+            },
+            unique_id="stable-id",
+            version=2,
+        )
+        hass = FakeHass([entry])
+        self.assertTrue(asyncio.run(integration.async_setup_entry(hass, entry)))
+        coordinator = hass.data["eyedro"][entry.entry_id]
+        self.assertEqual(coordinator.device_type, "electricity")
+        self.assertEqual(coordinator.client.device_type, "electricity")
+
+    def _setup_sensors(self, entry, coordinator):
+        hass = FakeHass([entry])
+        hass.data["eyedro"] = {entry.entry_id: coordinator}
+        added = []
+        asyncio.run(
+            sensor.async_setup_entry(
+                hass, entry, lambda entities: added.extend(entities)
+            )
+        )
+        return added
+
+    def _coordinator_for(self, entry, payload, **kwargs):
+        hass = FakeHass([entry], FakeSession(payload))
+        client = api.EyedroClient(
+            hass.session,
+            entry.data["host"],
+            8080,
+            device_type=kwargs.get("device_type", "electricity"),
+        )
+        coordinator = coordinator_module.EyedroCoordinator(
+            hass,
+            entry,
+            client,
+            10,
+            expected_channel_count=entry.data.get("channel_count"),
+            **kwargs,
+        )
+        asyncio.run(coordinator.async_config_entry_first_refresh())
+        return coordinator
+
+    def test_temperature_entities_only(self):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.20",
+                "port": 8080,
+                "name": "Boiler",
+                "device_id": "stable-id",
+                "channel_count": 2,
+                "device_type": "temperature",
+            },
+            options={"channel_1_name": "Flow pipe"},
+            unique_id="stable-id",
+            version=2,
+        )
+        coordinator = self._coordinator_for(
+            entry,
+            {"data": [[29593], [29553]]},
+            device_type="temperature",
+        )
+        entities = self._setup_sensors(entry, coordinator)
+        names = sorted(e._attr_name for e in entities)
+        self.assertEqual(
+            names,
+            [
+                "Channel 2 Temperature",
+                "Flow pipe Temperature",
+                "Last successful update",
+            ],
+        )
+        temps = [e for e in entities if "Temperature" in e._attr_name]
+        self.assertAlmostEqual(
+            sorted(e.native_value for e in temps)[1], 22.78
+        )
+        for entity in temps:
+            self.assertEqual(entity._attr_device_class, "temperature")
+            self.assertEqual(entity._attr_native_unit_of_measurement, "°C")
+            self.assertEqual(
+                entity._attr_device_info["model"], "Temperature Monitor"
+            )
+        # No electricity aggregates/energy/cost, no aggregates at all.
+        self.assertIsNone(coordinator.aggregates)
+        snapshot = coordinator.debug_snapshot()
+        self.assertEqual(snapshot["connection"]["device_type"],
+                         "temperature")
+        self.assertAlmostEqual(
+            snapshot["latest_readings"][0]["temperature_c"], 22.78
+        )
+        self.assertIsNone(snapshot["energy_totals_kwh"])
+        self.assertIsNone(snapshot["cost"])
+        self.assertIsNone(snapshot["high_power_alert"])
+
+    def test_flow_entities_pulse_only_without_pulses_per_unit(self):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.21",
+                "port": 8080,
+                "name": "Water",
+                "device_id": "stable-id",
+                "channel_count": 2,
+                "device_type": "flow",
+            },
+            unique_id="stable-id",
+            version=2,
+        )
+        coordinator = self._coordinator_for(
+            entry, {"data": [[24284], [0]]}, device_type="flow"
+        )
+        entities = self._setup_sensors(entry, coordinator)
+        names = sorted(e._attr_name for e in entities)
+        self.assertEqual(
+            names,
+            [
+                "Channel 1 Pulse count",
+                "Channel 2 Pulse count",
+                "Last successful update",
+            ],
+        )
+        pulses = [e for e in entities if "Pulse" in e._attr_name]
+        self.assertEqual(sorted(e.native_value for e in pulses), [0, 24284])
+        for entity in pulses:
+            self.assertEqual(entity._attr_state_class, "total_increasing")
+
+    def test_flow_entities_volume_and_rate_with_options(self):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.21",
+                "port": 8080,
+                "name": "Water",
+                "device_id": "stable-id",
+                "channel_count": 2,
+                "device_type": "flow",
+            },
+            options={"pulses_per_unit": 1000, "flow_unit": "litre"},
+            unique_id="stable-id",
+            version=2,
+        )
+        coordinator = self._coordinator_for(
+            entry,
+            {"data": [[24284], [0]]},
+            device_type="flow",
+            pulses_per_unit=1000,
+            flow_unit="litre",
+        )
+        entities = self._setup_sensors(entry, coordinator)
+        by_name = {e._attr_name: e for e in entities}
+        volume = by_name["Channel 1 Volume"]
+        self.assertAlmostEqual(volume.native_value, 24.284)
+        self.assertEqual(volume._attr_device_class, "volume")
+        self.assertEqual(volume._attr_native_unit_of_measurement, "L")
+        self.assertEqual(volume._attr_state_class, "total_increasing")
+        rate = by_name["Channel 1 Flow rate"]
+        # First poll sets the baseline: rate unknown, never invented.
+        self.assertIsNone(rate.native_value)
+        self.assertEqual(rate._attr_device_class, "volume_flow_rate")
+        self.assertEqual(rate._attr_native_unit_of_measurement, "L/min")
+        # Second poll 600 pulses later over a stubbed interval.
+        coordinator.flow_trackers[0].update(
+            24884,
+            coordinator.flow_trackers[0]._last_time + 60.0,
+        )
+        self.assertAlmostEqual(rate.native_value, 0.6)
+        snapshot = coordinator.debug_snapshot()
+        self.assertEqual(snapshot["flow"]["pulses_per_unit"], 1000)
+        self.assertEqual(snapshot["latest_readings"][0]["pulse_count"],
+                         24284)
+
+    def test_high_power_binary_sensor_not_created_for_flow(self):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.21",
+                "port": 8080,
+                "name": "Water",
+                "device_id": "stable-id",
+                "channel_count": 2,
+                "device_type": "flow",
+            },
+            unique_id="stable-id",
+            version=2,
+        )
+        coordinator = self._coordinator_for(
+            entry,
+            {"data": [[24284], [0]]},
+            device_type="flow",
+            high_power_threshold_w=1000,
+        )
+        hass = FakeHass([entry])
+        hass.data["eyedro"] = {entry.entry_id: coordinator}
+        added = []
+        asyncio.run(
+            binary_sensor.async_setup_entry(
+                hass, entry, lambda entities: added.extend(entities)
+            )
+        )
+        self.assertEqual(added, [])
+
+    def test_options_flow_flow_saves_pulses_unit_names(self):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.21",
+                "port": 8080,
+                "channel_count": 2,
+                "device_type": "flow",
+            },
+            options={},
+            unique_id="stable-id",
+            version=2,
+        )
+        flow = config_flow.EyedroOptionsFlow()
+        flow.config_entry = entry
+        result = asyncio.run(
+            flow.async_step_init(
+                {
+                    "scan_interval": 30,
+                    "pulses_per_unit": 1000,
+                    "flow_unit": "gallon",
+                    "channel_1_name": " Well ",
+                    "channel_2_name": "",
+                }
+            )
+        )
+        self.assertEqual(result["data"]["scan_interval"], 30)
+        self.assertEqual(result["data"]["pulses_per_unit"], 1000.0)
+        self.assertEqual(result["data"]["flow_unit"], "gallon")
+        self.assertEqual(result["data"]["channel_1_name"], "Well")
+        self.assertNotIn("import_price_per_kwh", result["data"])
+
+    def test_options_flow_temperature_saves_interval_names(self):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.20",
+                "port": 8080,
+                "channel_count": 2,
+                "device_type": "temperature",
+            },
+            options={},
+            unique_id="stable-id",
+            version=2,
+        )
+        flow = config_flow.EyedroOptionsFlow()
+        flow.config_entry = entry
+        result = asyncio.run(
+            flow.async_step_init(
+                {"scan_interval": 60, "channel_2_name": "Return"}
+            )
+        )
+        self.assertEqual(result["data"]["scan_interval"], 60)
+        self.assertEqual(result["data"]["channel_2_name"], "Return")
+        self.assertNotIn("pulses_per_unit", result["data"])
+
+    def test_reconfigure_can_correct_device_type(self):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.20",
+                "port": 8080,
+                "name": "Boiler",
+                "device_id": "stable-id",
+                "channel_count": 2,
+                "device_type": "electricity",
+            },
+            unique_id="stable-id",
+            version=2,
+        )
+        hass = FakeHass(
+            [entry], FakeSession({"data": [[29593], [29553]]})
+        )
+        result = asyncio.run(
+            make_flow(hass, entry).async_step_reconfigure(
+                {
+                    "device_type": "temperature",
+                    "host": "192.0.2.20",
+                    "port": 8080,
+                }
+            )
+        )
+        self.assertEqual(
+            result, {"type": "abort", "reason": "reconfigure_successful"}
+        )
+        self.assertEqual(entry.data["device_type"], "temperature")
+        self.assertEqual(entry.data["device_id"], "stable-id")
+        self.assertEqual(entry.unique_id, "stable-id")
 
 
 if __name__ == "__main__":

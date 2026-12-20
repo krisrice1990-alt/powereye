@@ -16,6 +16,20 @@ One row per current sensor (channel). Each row is::
 Legacy devices append a 5th reserved field, which is ignored. There is no
 authentication, API key, or serial number in the response.
 
+Temperature and flow meters answer the same endpoint with single-value
+rows, documented by Eyedro:
+
+- Temperature (https://eyedro.com/docs/temperature-meter-product-guide/local-api/):
+  ``{"data": [[29593], [29553]]}`` — one row per sensor, last recorded
+  temperature in centi-Kelvin (29593 = 295.93 K = 22.78 °C).
+- Flow (https://eyedro.com/docs/flow-meter-product-guide/local-api/):
+  ``{"data": [[24284], [0]]}`` — one row per sensor, cumulative pulse
+  count since the last device reset.
+
+The two single-value shapes are indistinguishable, so the device type
+the user picked at setup decides parsing. A response that does not
+match the chosen type's shape is rejected, never reinterpreted.
+
 This module deliberately has no Home Assistant imports so the parsing can be
 unit-tested on its own.
 """
@@ -49,8 +63,16 @@ except ImportError:  # pragma: no cover - exercised only outside HA
     aiohttp = None  # type: ignore[assignment]
     _CONNECTION_ERRORS = (TimeoutError, OSError)
 
-# Supported Eyedro electricity monitors have 1-4 current sensors.
+# Supported Eyedro devices report 1-4 sensor rows (electricity
+# monitors 1-4 current sensors; temperature/flow meters document 2).
 MAX_CHANNELS = 4
+
+# Device types, mirroring const.py. Duplicated as plain strings here so
+# this module keeps no package imports and stays unit-testable alone.
+DEVICE_TYPE_ELECTRICITY = "electricity"
+DEVICE_TYPE_TEMPERATURE = "temperature"
+DEVICE_TYPE_FLOW = "flow"
+DEVICE_TYPES = (DEVICE_TYPE_ELECTRICITY, DEVICE_TYPE_TEMPERATURE, DEVICE_TYPE_FLOW)
 # A valid /getdata response is tiny. Cap the body so a wrong local service
 # cannot make Home Assistant buffer an arbitrarily large response.
 MAX_RESPONSE_BYTES = 65_536
@@ -65,6 +87,19 @@ _MAX_CURRENT_MILLIAMPS = 5_000_000  # 5,000 A
 _MAX_POWER_WATTS = 2_000_000
 _POWER_TOLERANCE_RATIO = 1.10
 _POWER_TOLERANCE_WATTS = 25.0
+
+# Broad physical bound for temperature readings, in centi-Kelvin:
+# -100 °C to 500 °C. Wider than any Eyedro temperature sensor's range
+# (thermocouple models document -40 °C to 240 °C), so real readings
+# pass, while a wrong service or a mis-typed device answering with
+# nonsense (0, negative, or huge values) is rejected, not displayed.
+_MIN_TEMPERATURE_CENTIKELVIN = 17_315  # -100 °C
+_MAX_TEMPERATURE_CENTIKELVIN = 77_315  # 500 °C
+_KELVIN_OFFSET_CENTI = 27_315  # 273.15 K in centi-Kelvin
+
+# Cumulative pulse counts only grow until a device reset. Cap at a
+# value no real counter reaches, so corrupt payloads are rejected.
+_MAX_PULSE_COUNT = 10**15
 
 _HOST_LABEL_RE = re.compile(r"^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$")
 
@@ -194,6 +229,24 @@ class ChannelReading:
 
 
 @dataclass(frozen=True)
+class TemperatureReading:
+    """One temperature sensor's reading, converted to Celsius."""
+
+    temperature_c: float
+
+
+@dataclass(frozen=True)
+class FlowReading:
+    """One flow sensor's cumulative pulse count since device reset."""
+
+    pulse_count: int
+
+
+# Any reading a /getdata response can produce, by device type.
+EyedroReading = ChannelReading | TemperatureReading | FlowReading
+
+
+@dataclass(frozen=True)
 class AggregateReading:
     """Whole-device aggregates across all channels.
 
@@ -233,7 +286,7 @@ def _is_integer(value: Any) -> bool:
 
 
 def ensure_channel_count(
-    readings: list[ChannelReading], expected_channel_count: int | None
+    readings: list, expected_channel_count: int | None
 ) -> int:
     """Return the row count, rejecting a change from the configured count.
 
@@ -250,12 +303,8 @@ def ensure_channel_count(
     return actual
 
 
-def parse_getdata(payload: Any) -> list[ChannelReading]:
-    """Parse a decoded /getdata JSON payload into channel readings.
-
-    Raises EyedroInvalidResponseError on anything that does not match the
-    documented shape.
-    """
+def _data_rows(payload: Any) -> list:
+    """Extract and sanity-check the 'data' row list from a payload."""
     if not isinstance(payload, dict):
         raise EyedroInvalidResponseError("response is not a JSON object")
     data = payload.get("data")
@@ -265,13 +314,82 @@ def parse_getdata(payload: Any) -> list[ChannelReading]:
         raise EyedroInvalidResponseError(
             f"response has {len(data)} rows, more than the {MAX_CHANNELS} expected"
         )
-
     _LOGGER.debug(
         "Parsing /getdata payload: %d channel row(s), %s field(s) per row",
         len(data),
         "/".join(str(len(row)) for row in data if isinstance(row, (list, tuple)))
         or "?",
     )
+    return data
+
+
+def parse_getdata(
+    payload: Any, device_type: str = DEVICE_TYPE_ELECTRICITY
+) -> list:
+    """Parse a decoded /getdata JSON payload for the chosen device type.
+
+    Raises EyedroInvalidResponseError on anything that does not match
+    that type's documented shape. Temperature and flow rows are both
+    single-value and indistinguishable, so ``device_type`` — the
+    user's setup choice — is the only thing that decides parsing.
+    """
+    if device_type == DEVICE_TYPE_TEMPERATURE:
+        return _parse_temperature(_data_rows(payload))
+    if device_type == DEVICE_TYPE_FLOW:
+        return _parse_flow(_data_rows(payload))
+    if device_type != DEVICE_TYPE_ELECTRICITY:
+        raise EyedroInvalidResponseError(
+            f"unknown device type: {device_type!r}"
+        )
+    return _parse_electricity(_data_rows(payload))
+
+
+def _single_value_rows(data: list) -> list[int]:
+    """Validate single-integer rows (temperature/flow documented shape)."""
+    values: list[int] = []
+    for row in data:
+        if not isinstance(row, (list, tuple)) or len(row) != 1:
+            raise EyedroInvalidResponseError(f"malformed data row: {row!r}")
+        value = row[0]
+        if not _is_integer(value):
+            raise EyedroInvalidResponseError(
+                f"data row fields must be scaled integers: {row!r}"
+            )
+        values.append(value)
+    return values
+
+
+def _parse_temperature(data: list) -> list[TemperatureReading]:
+    readings: list[TemperatureReading] = []
+    for centikelvin in _single_value_rows(data):
+        if not (
+            _MIN_TEMPERATURE_CENTIKELVIN
+            <= centikelvin
+            <= _MAX_TEMPERATURE_CENTIKELVIN
+        ):
+            raise EyedroInvalidResponseError(
+                f"implausible temperature in data row: [{centikelvin}]"
+            )
+        readings.append(
+            TemperatureReading(
+                temperature_c=(centikelvin - _KELVIN_OFFSET_CENTI) / 100.0
+            )
+        )
+    return readings
+
+
+def _parse_flow(data: list) -> list[FlowReading]:
+    readings: list[FlowReading] = []
+    for pulse_count in _single_value_rows(data):
+        if not 0 <= pulse_count <= _MAX_PULSE_COUNT:
+            raise EyedroInvalidResponseError(
+                f"implausible pulse count in data row: [{pulse_count}]"
+            )
+        readings.append(FlowReading(pulse_count=pulse_count))
+    return readings
+
+
+def _parse_electricity(data: list) -> list[ChannelReading]:
     readings: list[ChannelReading] = []
     for row in data:
         if not isinstance(row, (list, tuple)) or len(row) not in (4, 5):
@@ -325,19 +443,29 @@ class EyedroClient:
     API, so callers must fetch once and share the result across entities.
     """
 
-    def __init__(self, session: Any, host: str, port: int, timeout: float = 5) -> None:
+    def __init__(
+        self,
+        session: Any,
+        host: str,
+        port: int,
+        timeout: float = 5,
+        device_type: str = DEVICE_TYPE_ELECTRICITY,
+    ) -> None:
         if not _is_integer(port) or not 1 <= port <= 65535:
             raise ValueError("port must be an integer from 1 to 65535")
+        if device_type not in DEVICE_TYPES:
+            raise ValueError(f"unknown device type: {device_type!r}")
         self._session = session
         self.host = normalize_host(host)
         self.port = port
         self._timeout = timeout
+        self.device_type = device_type
 
     @property
     def url(self) -> str:
         return f"http://{format_host_for_url(self.host)}:{self.port}/getdata"
 
-    async def async_fetch(self) -> list[ChannelReading]:
+    async def async_fetch(self) -> list:
         """Fetch and parse one /getdata response."""
         # Host at debug only: the user enabled it on purpose, and in a
         # multi-unit home it is how units are told apart in the log.
@@ -370,11 +498,29 @@ class EyedroClient:
             raise
         except _CONNECTION_ERRORS as err:
             raise EyedroConnectionError(str(err) or type(err).__name__) from err
-        readings = parse_getdata(payload)
-        _LOGGER.debug(
-            "Eyedro on port %s answered: %d channel(s), total %.0f W",
-            self.port,
-            len(readings),
-            sum(reading.power_w for reading in readings),
-        )
+        readings = parse_getdata(payload, self.device_type)
+        if self.device_type == DEVICE_TYPE_ELECTRICITY:
+            _LOGGER.debug(
+                "Eyedro on port %s answered: %d channel(s), total %.0f W",
+                self.port,
+                len(readings),
+                sum(reading.power_w for reading in readings),
+            )
+        elif self.device_type == DEVICE_TYPE_TEMPERATURE:
+            _LOGGER.debug(
+                "Eyedro on port %s answered: %d temperature sensor(s), %s",
+                self.port,
+                len(readings),
+                ", ".join(
+                    f"{reading.temperature_c:.2f} °C" for reading in readings
+                ),
+            )
+        else:
+            _LOGGER.debug(
+                "Eyedro on port %s answered: %d flow sensor(s), "
+                "pulse count(s) %s",
+                self.port,
+                len(readings),
+                ", ".join(str(reading.pulse_count) for reading in readings),
+            )
         return readings

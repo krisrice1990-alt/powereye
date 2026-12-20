@@ -6,25 +6,28 @@
     },
     "error": {
       "cannot_connect": "Could not reach the device. Check the IP address, that it is powered and on the same network, and the port (80 for newer models, 8080 for Gen5 / EYEFI-2).",
-      "invalid_response": "Something answered at that address, but it was not Eyedro /getdata data. Check the IP and port.",
-      "invalid_host": "Enter only the monitor hostname or IP address, without http://, a path, or a port. Put the port in the port field."
+      "invalid_response": "Something answered at that address, but it was not Eyedro /getdata data for the device type picked. Check the IP, port, and device type.",
+      "invalid_host": "Enter only the monitor hostname or IP address, without http://, a path, or a port. Put the port in the port field.",
+      "invalid_device_type": "Pick a device type: electricity monitor, temperature monitor, or flow meter."
     },
     "step": {
       "reconfigure": {
         "data": {
-          "host": "Host / IP address",
-          "port": "Port (optional)"
+          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]",
+          "port": "[%key:component::eyedro::config::step::user::data::port%]"
         },
-        "description": "Update the monitor address if its IP changed. Entities, history, and energy totals are kept. A DHCP reservation in your router prevents address changes.",
+        "description": "Update the monitor address if its IP changed, or correct the device type. Entities, history, and energy totals are kept. A DHCP reservation in your router prevents address changes.",
         "title": "Reconfigure PowerEye"
       },
       "user": {
         "data": {
+          "device_type": "Device type",
           "host": "Host / IP address",
           "name": "Name",
           "port": "Port (optional)"
         },
-        "description": "Enter the monitor hostname or IP address on your local network, without http://, a path, or a port. Leave the port empty to try 80, then 8080 automatically. Gen5 / EYEFI-2 devices typically use 8080 and must connect to MyEyedro once before the local API works.",
+        "description": "Pick the device type first: electricity monitor, temperature monitor, or flow meter. Temperature and flow meters answer with the same data shape, so this choice is how PowerEye knows which one it is. Then enter the monitor hostname or IP address on your local network, without http://, a path, or a port. Leave the port empty to try 80, then 8080 automatically. Gen5 / EYEFI-2 devices typically use 8080 and must connect to MyEyedro once before the local API works.",
         "title": "Add PowerEye"
       }
     }
@@ -59,9 +62,11 @@
           "channel_1_name": "Channel 1 name (optional)",
           "channel_2_name": "Channel 2 name (optional)",
           "channel_3_name": "Channel 3 name (optional)",
-          "channel_4_name": "Channel 4 name (optional)"
+          "channel_4_name": "Channel 4 name (optional)",
+          "pulses_per_unit": "Flow: pulses per unit of volume (0 = pulse count only)",
+          "flow_unit": "Flow: volume unit"
         },
-        "description": "Poll interval: default 10 seconds, one request per poll. Cost: set up your rate plan here like the MyEyedro cloud bill profile — flat price, time-of-use peak/off-peak, or tiered — using the rates on your electric bill, plus an optional fixed daily charge, billing cycle start day, taxes/fees percent (entered prices are assumed to exclude tax), and optional summer/winter seasonal prices entered from your bill or utility website; cost is calculated locally and adds Cost per hour / today / this month and Current rate sensors. Or leave prices at 0 and use Home Assistant's Energy dashboard cost instead — your choice. Threshold: adds a High power binary sensor and fires eyedro_high_power events for automations. Channel names rename that channel's entities.",
+        "description": "Poll interval: default 10 seconds, one request per poll. Electricity monitors: set up your rate plan here like the MyEyedro cloud bill profile — flat price, time-of-use peak/off-peak, or tiered — using the rates on your electric bill, plus an optional fixed daily charge, billing cycle start day, taxes/fees percent (entered prices are assumed to exclude tax), and optional summer/winter seasonal prices entered from your bill or utility website; cost is calculated locally and adds Cost per hour / today / this month and Current rate sensors. Or leave prices at 0 and use Home Assistant's Energy dashboard cost instead — your choice. Threshold adds a High power binary sensor and fires eyedro_high_power events for automations. Flow meters: enter pulses per unit from the meter's spec plate (for example 1000 pulses per litre) and pick the unit to add Volume and Flow rate sensors; leave it 0 for pulse count only. Channel names rename that channel's entities.",
         "title": "PowerEye options"
       }
     }
@@ -72,6 +77,20 @@
         "flat": "Flat — one price",
         "time_of_use": "Time-of-use — peak / off-peak",
         "tiered": "Tiered — first kWh cheaper/dearer"
+      }
+    },
+    "device_type": {
+      "options": {
+        "electricity": "Electricity monitor",
+        "temperature": "Temperature monitor",
+        "flow": "Flow meter"
+      }
+    },
+    "flow_unit": {
+      "options": {
+        "litre": "Litre",
+        "gallon": "Gallon",
+        "cubic_foot": "Cubic foot"
       }
     }
   }
