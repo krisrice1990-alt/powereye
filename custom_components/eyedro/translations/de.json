@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Dieser Eyedro-Host ist bereits konfiguriert. Dasselbe Gerät kann nicht erneut über einen anderen Port oder per Hostname/IP hinzugefügt werden.",
+      "reconfigure_successful": "Neukonfiguration erfolgreich."
+    },
+    "error": {
+      "cannot_connect": "Das Gerät konnte nicht erreicht werden. Prüfen Sie die IP-Adresse, ob es mit Strom versorgt und im selben Netzwerk ist, sowie den Port (80 bei neueren Modellen, 8080 bei Gen5 / EYEFI-2).",
+      "invalid_response": "Etwas hat unter dieser Adresse geantwortet, aber es waren keine Eyedro-/getdata-Daten für den gewählten Gerätetyp. Prüfen Sie IP, Port und Gerätetyp.",
+      "invalid_host": "Geben Sie nur den Hostnamen oder die IP-Adresse des Monitors ein, ohne http://, Pfad oder Port. Tragen Sie den Port in das Portfeld ein.",
+      "invalid_device_type": "Wählen Sie einen Gerätetyp: Strommonitor, Temperaturmonitor oder Durchflussmesser."
+    },
+    "step": {
+      "reconfigure": {
+        "data": {
+          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]",
+          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+        },
+        "description": "Aktualisieren Sie die Adresse des Monitors, wenn sich seine IP geändert hat, oder korrigieren Sie den Gerätetyp. Entitäten, Verlauf und Energiesummen bleiben erhalten. Eine DHCP-Reservierung in Ihrem Router verhindert Adressänderungen.",
+        "title": "PowerEye neu konfigurieren"
+      },
+      "user": {
+        "data": {
+          "device_type": "Gerätetyp",
+          "host": "Host / IP-Adresse",
+          "name": "Name",
+          "port": "Port (optional)"
+        },
+        "description": "Wählen Sie zuerst den Gerätetyp: Strommonitor, Temperaturmonitor oder Durchflussmesser. Temperaturmonitore und Durchflussmesser antworten mit demselben Datenformat, daher erkennt PowerEye an dieser Auswahl, um welches Gerät es sich handelt. Geben Sie dann den Hostnamen oder die IP-Adresse des Monitors in Ihrem lokalen Netzwerk ein, ohne http://, Pfad oder Port. Lassen Sie den Port leer, um automatisch 80 und dann 8080 zu versuchen. Gen5-/EYEFI-2-Geräte verwenden typischerweise 8080 und müssen sich einmal mit MyEyedro verbinden, bevor die lokale API funktioniert.",
+        "title": "PowerEye hinzufügen"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Abfrageintervall",
+          "import_price_per_kwh": "Strompreis pro kWh (0 = keine Kostensensoren)",
+          "export_price_per_kwh": "Einspeisepreis pro kWh (leer = wie Bezug, 0 = keine Vergütung)",
+          "rate_plan_type": "Tarif (wie Cloud-Rechnung, lokal berechnet)",
+          "peak_price_per_kwh": "Zeitabhängig: Spitzenpreis pro kWh",
+          "offpeak_price_per_kwh": "Zeitabhängig: Niedrigpreis pro kWh",
+          "peak_start_hour": "Zeitabhängig: Spitzenzeit beginnt um Stunde (0-23, lokal)",
+          "peak_end_hour": "Zeitabhängig: Spitzenzeit endet um Stunde (0-23, lokal)",
+          "weekend_all_offpeak": "Zeitabhängig: Wochenenden komplett Niedrigpreis",
+          "tier_threshold_kwh": "Gestaffelt: erste kWh pro Monat zum obigen Preis",
+          "tier2_price_per_kwh": "Gestaffelt: Preis pro kWh darüber",
+          "daily_charge": "Feste Tagesgebühr (Grund-/Servicegebühr, 0 = keine)",
+          "billing_cycle_start_day": "Starttag des Abrechnungszeitraums (1-28, Tag, an dem die Kosten dieses Monats zurückgesetzt werden)",
+          "tax_percent": "Zusätzlicher Steuern/Gebühren-Prozentsatz (0 = keiner; eingegebene Preise ohne Steuern)",
+          "summer_start_month": "Saisonal: Sommer beginnt im Monat (1-12)",
+          "winter_start_month": "Saisonal: Winter beginnt im Monat (1-12)",
+          "summer_import_price_per_kwh": "Saisonal fest: Sommerpreis pro kWh (0 = Basispreis)",
+          "winter_import_price_per_kwh": "Saisonal fest: Winterpreis pro kWh (0 = Basispreis)",
+          "summer_peak_price_per_kwh": "Saisonal zeitabhängig: Sommer-Spitzenpreis pro kWh (0 = Basis)",
+          "summer_offpeak_price_per_kwh": "Saisonal zeitabhängig: Sommer-Niedrigpreis pro kWh (0 = Basis)",
+          "winter_peak_price_per_kwh": "Saisonal zeitabhängig: Winter-Spitzenpreis pro kWh (0 = Basis)",
+          "winter_offpeak_price_per_kwh": "Saisonal zeitabhängig: Winter-Niedrigpreis pro kWh (0 = Basis)",
+          "high_power_threshold_w": "Schwelle für Hochleistungsalarm in Watt (0 = aus)",
+          "channel_1_name": "Name Kanal 1 (optional)",
+          "channel_2_name": "Name Kanal 2 (optional)",
+          "channel_3_name": "Name Kanal 3 (optional)",
+          "channel_4_name": "Name Kanal 4 (optional)",
+          "pulses_per_unit": "Durchfluss: Impulse pro Volumeneinheit (0 = nur Impulszählung)",
+          "flow_unit": "Durchfluss: Volumeneinheit"
+        },
+        "description": "Abfrageintervall: standardmäßig 10 Sekunden, eine Anfrage pro Abfrage. Strommonitore: Richten Sie hier Ihren Tarif wie im MyEyedro-Cloud-Rechnungsprofil ein — Festpreis, zeitabhängig Spitzen-/Niedrigpreis oder gestaffelt — mit den Preisen Ihrer Stromrechnung, plus optionaler fester Tagesgebühr, Starttag des Abrechnungszeitraums, Steuern/Gebühren-Prozentsatz (eingegebene Preise gelten als ohne Steuern) und optionalen Sommer-/Winter-Saisonpreisen von Ihrer Rechnung oder der Website Ihres Versorgers; die Kosten werden lokal berechnet und fügen Sensoren für Kosten pro Stunde / heute / diesen Monat und Aktueller Preis hinzu. Oder lassen Sie die Preise bei 0 und nutzen Sie stattdessen die Kosten im Energie-Dashboard von Home Assistant — Ihre Wahl. Die Schwelle fügt einen Binärsensor Hohe Leistung hinzu und löst eyedro_high_power-Ereignisse für Automatisierungen aus. Durchflussmesser: Geben Sie die Impulse pro Einheit vom Typenschild des Zählers ein (z. B. 1000 Impulse pro Liter) und wählen Sie die Einheit, um Volumen- und Durchflusssensoren hinzuzufügen; lassen Sie 0 für nur die Impulszählung. Kanalnamen benennen die Entitäten dieses Kanals um.",
+        "title": "PowerEye-Optionen"
+      }
+    }
+  },
+  "selector": {
+    "rate_plan_type": {
+      "options": {
+        "flat": "Fest — ein Preis",
+        "time_of_use": "Zeitabhängig — Spitzen- / Niedrigpreis",
+        "tiered": "Gestaffelt — erste kWh günstiger/teurer"
+      }
+    },
+    "device_type": {
+      "options": {
+        "electricity": "Strommonitor",
+        "temperature": "Temperaturmonitor",
+        "flow": "Durchflussmesser"
+      }
+    },
+    "flow_unit": {
+      "options": {
+        "litre": "Liter",
+        "gallon": "Gallone",
+        "cubic_foot": "Kubikfuß"
+      }
+    }
+  }
+}

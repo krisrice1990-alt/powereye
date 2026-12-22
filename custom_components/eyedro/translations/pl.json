@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Ten host Eyedro jest już skonfigurowany. Tego samego urządzenia nie można dodać ponownie na innym porcie ani po nazwie hosta/IP.",
+      "reconfigure_successful": "Ponowna konfiguracja zakończona pomyślnie."
+    },
+    "error": {
+      "cannot_connect": "Nie udało się połączyć z urządzeniem. Sprawdź adres IP, czy urządzenie jest zasilane i w tej samej sieci, oraz port (80 dla nowszych modeli, 8080 dla Gen5 / EYEFI-2).",
+      "invalid_response": "Coś odpowiedziało pod tym adresem, ale nie były to dane /getdata Eyedro dla wybranego typu urządzenia. Sprawdź IP, port i typ urządzenia.",
+      "invalid_host": "Wprowadź tylko nazwę hosta lub adres IP monitora, bez http://, ścieżki i portu. Port wpisz w polu portu.",
+      "invalid_device_type": "Wybierz typ urządzenia: monitor energii elektrycznej, monitor temperatury lub przepływomierz."
+    },
+    "step": {
+      "reconfigure": {
+        "data": {
+          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]",
+          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+        },
+        "description": "Zaktualizuj adres monitora, jeśli zmieniło się jego IP, lub popraw typ urządzenia. Encje, historia i sumy energii zostaną zachowane. Rezerwacja DHCP w routerze zapobiega zmianom adresu.",
+        "title": "Skonfiguruj ponownie PowerEye"
+      },
+      "user": {
+        "data": {
+          "device_type": "Typ urządzenia",
+          "host": "Host / adres IP",
+          "name": "Nazwa",
+          "port": "Port (opcjonalnie)"
+        },
+        "description": "Najpierw wybierz typ urządzenia: monitor energii elektrycznej, monitor temperatury lub przepływomierz. Monitory temperatury i przepływomierze odpowiadają tym samym formatem danych, więc ten wybór mówi PowerEye, które to urządzenie. Następnie wprowadź nazwę hosta lub adres IP monitora w sieci lokalnej, bez http://, ścieżki i portu. Zostaw port pusty, aby automatycznie spróbować 80, a potem 8080. Urządzenia Gen5 / EYEFI-2 zwykle używają 8080 i muszą raz połączyć się z MyEyedro, zanim lokalne API zadziała.",
+        "title": "Dodaj PowerEye"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Interwał odpytywania",
+          "import_price_per_kwh": "Cena energii elektrycznej za kWh (0 = brak czujników kosztów)",
+          "export_price_per_kwh": "Cena eksportu za kWh (puste = jak import, 0 = brak kredytu)",
+          "rate_plan_type": "Taryfa (jak rachunek w chmurze, liczona lokalnie)",
+          "peak_price_per_kwh": "Strefowa: cena szczytowa za kWh",
+          "offpeak_price_per_kwh": "Strefowa: cena pozaszczytowa za kWh",
+          "peak_start_hour": "Strefowa: szczyt zaczyna się o godzinie (0-23, lokalnie)",
+          "peak_end_hour": "Strefowa: szczyt kończy się o godzinie (0-23, lokalnie)",
+          "weekend_all_offpeak": "Strefowa: weekendy w całości pozaszczytowe",
+          "tier_threshold_kwh": "Progowa: pierwsze kWh miesięcznie po cenie powyżej",
+          "tier2_price_per_kwh": "Progowa: cena za kWh powyżej tego progu",
+          "daily_charge": "Stała opłata dzienna (opłata podstawowa/serwisowa, 0 = brak)",
+          "billing_cycle_start_day": "Dzień rozpoczęcia cyklu rozliczeniowego (1-28, dzień resetu kosztu w tym miesiącu)",
+          "tax_percent": "Procent podatków/opłat doliczany (0 = brak; wprowadzone ceny bez podatków)",
+          "summer_start_month": "Sezonowa: lato zaczyna się w miesiącu (1-12)",
+          "winter_start_month": "Sezonowa: zima zaczyna się w miesiącu (1-12)",
+          "summer_import_price_per_kwh": "Sezonowa stała: cena letnia za kWh (0 = cena bazowa)",
+          "winter_import_price_per_kwh": "Sezonowa stała: cena zimowa za kWh (0 = cena bazowa)",
+          "summer_peak_price_per_kwh": "Sezonowa strefowa: letnia cena szczytowa za kWh (0 = bazowa)",
+          "summer_offpeak_price_per_kwh": "Sezonowa strefowa: letnia cena pozaszczytowa za kWh (0 = bazowa)",
+          "winter_peak_price_per_kwh": "Sezonowa strefowa: zimowa cena szczytowa za kWh (0 = bazowa)",
+          "winter_offpeak_price_per_kwh": "Sezonowa strefowa: zimowa cena pozaszczytowa za kWh (0 = bazowa)",
+          "high_power_threshold_w": "Próg alarmu wysokiej mocy w watach (0 = wyłączony)",
+          "channel_1_name": "Nazwa kanału 1 (opcjonalnie)",
+          "channel_2_name": "Nazwa kanału 2 (opcjonalnie)",
+          "channel_3_name": "Nazwa kanału 3 (opcjonalnie)",
+          "channel_4_name": "Nazwa kanału 4 (opcjonalnie)",
+          "pulses_per_unit": "Przepływ: impulsy na jednostkę objętości (0 = tylko liczenie impulsów)",
+          "flow_unit": "Przepływ: jednostka objętości"
+        },
+        "description": "Interwał odpytywania: domyślnie 10 sekund, jedno żądanie na odpytanie. Monitory energii elektrycznej: ustaw tu swoją taryfę jak profil rachunku w chmurze MyEyedro — cenę stałą, strefową szczyt/pozaszczyt lub progową — używając cen z rachunku za prąd, plus opcjonalną stałą opłatę dzienną, dzień rozpoczęcia cyklu rozliczeniowego, procent podatków/opłat (wprowadzone ceny bez podatków) oraz opcjonalne sezonowe ceny letnie/zimowe z rachunku lub strony dostawcy; koszt jest liczony lokalnie i dodaje czujniki Koszt na godzinę / dziś / w tym miesiącu oraz Aktualna stawka. Albo zostaw ceny na 0 i użyj kosztu z panelu Energia Home Assistant — twój wybór. Próg dodaje czujnik binarny Wysoka moc i wyzwala zdarzenia eyedro_high_power do automatyzacji. Przepływomierze: wprowadź impulsy na jednostkę z tabliczki znamionowej miernika (np. 1000 impulsów na litr) i wybierz jednostkę, aby dodać czujniki Objętość i Natężenie przepływu; zostaw 0 dla samego liczenia impulsów. Nazwy kanałów zmieniają nazwy encji tego kanału.",
+        "title": "Opcje PowerEye"
+      }
+    }
+  },
+  "selector": {
+    "rate_plan_type": {
+      "options": {
+        "flat": "Stała — jedna cena",
+        "time_of_use": "Strefowa — szczyt / poza szczytem",
+        "tiered": "Progowa — pierwsze kWh tańsze/droższe"
+      }
+    },
+    "device_type": {
+      "options": {
+        "electricity": "Monitor energii elektrycznej",
+        "temperature": "Monitor temperatury",
+        "flow": "Przepływomierz"
+      }
+    },
+    "flow_unit": {
+      "options": {
+        "litre": "Litr",
+        "gallon": "Galon",
+        "cubic_foot": "Stopa sześcienna"
+      }
+    }
+  }
+}

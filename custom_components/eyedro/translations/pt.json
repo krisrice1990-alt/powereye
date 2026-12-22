@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Este host Eyedro já está configurado. O mesmo dispositivo não pode ser adicionado novamente noutra porta nem por nome de host/IP.",
+      "reconfigure_successful": "Reconfiguração concluída."
+    },
+    "error": {
+      "cannot_connect": "Não foi possível contactar o dispositivo. Verifique o endereço IP, se está ligado e na mesma rede, e a porta (80 nos modelos mais recentes, 8080 no Gen5 / EYEFI-2).",
+      "invalid_response": "Algo respondeu nesse endereço, mas não eram dados /getdata do Eyedro para o tipo de dispositivo escolhido. Verifique o IP, a porta e o tipo de dispositivo.",
+      "invalid_host": "Introduza apenas o nome de host ou o endereço IP do monitor, sem http://, caminho ou porta. Coloque a porta no campo da porta.",
+      "invalid_device_type": "Escolha um tipo de dispositivo: monitor de eletricidade, monitor de temperatura ou medidor de fluxo."
+    },
+    "step": {
+      "reconfigure": {
+        "data": {
+          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]",
+          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+        },
+        "description": "Atualize o endereço do monitor se o IP tiver mudado, ou corrija o tipo de dispositivo. As entidades, o histórico e os totais de energia são mantidos. Uma reserva DHCP no router evita mudanças de endereço.",
+        "title": "Reconfigurar PowerEye"
+      },
+      "user": {
+        "data": {
+          "device_type": "Tipo de dispositivo",
+          "host": "Host / endereço IP",
+          "name": "Nome",
+          "port": "Porta (opcional)"
+        },
+        "description": "Escolha primeiro o tipo de dispositivo: monitor de eletricidade, monitor de temperatura ou medidor de fluxo. Os monitores de temperatura e os medidores de fluxo respondem com o mesmo formato de dados, por isso esta escolha é a forma de o PowerEye os distinguir. Depois introduza o nome de host ou o endereço IP do monitor na sua rede local, sem http://, caminho ou porta. Deixe a porta vazia para tentar automaticamente 80, depois 8080. Os dispositivos Gen5 / EYEFI-2 usam normalmente 8080 e têm de se ligar uma vez ao MyEyedro antes de a API local funcionar.",
+        "title": "Adicionar PowerEye"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Intervalo de consulta",
+          "import_price_per_kwh": "Preço da eletricidade por kWh (0 = sem sensores de custo)",
+          "export_price_per_kwh": "Preço de exportação por kWh (vazio = igual ao de importação, 0 = sem crédito)",
+          "rate_plan_type": "Tarifa (estilo fatura na nuvem, calculada localmente)",
+          "peak_price_per_kwh": "Bi-horário: preço de ponta por kWh",
+          "offpeak_price_per_kwh": "Bi-horário: preço de vazio por kWh",
+          "peak_start_hour": "Bi-horário: a ponta começa à hora (0-23, local)",
+          "peak_end_hour": "Bi-horário: a ponta termina à hora (0-23, local)",
+          "weekend_all_offpeak": "Bi-horário: fins de semana sempre vazio",
+          "tier_threshold_kwh": "Escalonada: primeiros kWh por mês ao preço acima",
+          "tier2_price_per_kwh": "Escalonada: preço por kWh acima disso",
+          "daily_charge": "Encargo diário fixo (encargo básico/serviço, 0 = nenhum)",
+          "billing_cycle_start_day": "Dia de início do ciclo de faturação (1-28, dia em que o custo deste mês reinicia)",
+          "tax_percent": "Percentagem de impostos/taxas adicionada (0 = nenhuma; os preços introduzidos excluem impostos)",
+          "summer_start_month": "Sazonal: o verão começa no mês (1-12)",
+          "winter_start_month": "Sazonal: o inverno começa no mês (1-12)",
+          "summer_import_price_per_kwh": "Sazonal fixa: preço de verão por kWh (0 = preço base)",
+          "winter_import_price_per_kwh": "Sazonal fixa: preço de inverno por kWh (0 = preço base)",
+          "summer_peak_price_per_kwh": "Sazonal bi-horária: preço de ponta de verão por kWh (0 = base)",
+          "summer_offpeak_price_per_kwh": "Sazonal bi-horária: preço de vazio de verão por kWh (0 = base)",
+          "winter_peak_price_per_kwh": "Sazonal bi-horária: preço de ponta de inverno por kWh (0 = base)",
+          "winter_offpeak_price_per_kwh": "Sazonal bi-horária: preço de vazio de inverno por kWh (0 = base)",
+          "high_power_threshold_w": "Limite de alerta de potência elevada em watts (0 = desligado)",
+          "channel_1_name": "Nome do canal 1 (opcional)",
+          "channel_2_name": "Nome do canal 2 (opcional)",
+          "channel_3_name": "Nome do canal 3 (opcional)",
+          "channel_4_name": "Nome do canal 4 (opcional)",
+          "pulses_per_unit": "Fluxo: impulsos por unidade de volume (0 = apenas contagem de impulsos)",
+          "flow_unit": "Fluxo: unidade de volume"
+        },
+        "description": "Intervalo de consulta: predefinido 10 segundos, um pedido por consulta. Monitores de eletricidade: configure aqui a sua tarifa como o perfil de fatura na nuvem MyEyedro — preço fixo, bi-horário ponta/vazio ou escalonada — usando os preços da sua fatura de eletricidade, mais um encargo diário fixo opcional, dia de início do ciclo de faturação, percentagem de impostos/taxas (os preços introduzidos excluem impostos) e preços sazonais opcionais de verão/inverno da sua fatura ou do site do fornecedor; o custo é calculado localmente e adiciona sensores Custo por hora / hoje / este mês e Preço atual. Ou deixe os preços a 0 e use o custo do painel Energia do Home Assistant — a escolha é sua. O limite adiciona um sensor binário Potência elevada e dispara eventos eyedro_high_power para automações. Medidores de fluxo: introduza os impulsos por unidade da placa de especificações do medidor (por exemplo, 1000 impulsos por litro) e escolha a unidade para adicionar sensores de Volume e Caudal; deixe 0 apenas para contagem de impulsos. Os nomes dos canais renomeiam as entidades desse canal.",
+        "title": "Opções do PowerEye"
+      }
+    }
+  },
+  "selector": {
+    "rate_plan_type": {
+      "options": {
+        "flat": "Fixa — um só preço",
+        "time_of_use": "Bi-horário — ponta / vazio",
+        "tiered": "Escalonada — primeiros kWh mais baratos/caros"
+      }
+    },
+    "device_type": {
+      "options": {
+        "electricity": "Monitor de eletricidade",
+        "temperature": "Monitor de temperatura",
+        "flow": "Medidor de fluxo"
+      }
+    },
+    "flow_unit": {
+      "options": {
+        "litre": "Litro",
+        "gallon": "Galão",
+        "cubic_foot": "Pé cúbico"
+      }
+    }
+  }
+}

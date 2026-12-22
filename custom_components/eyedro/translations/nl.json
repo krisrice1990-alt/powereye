@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Deze Eyedro-host is al geconfigureerd. Hetzelfde apparaat kan niet opnieuw worden toegevoegd via een andere poort of hostnaam/IP.",
+      "reconfigure_successful": "Opnieuw configureren geslaagd."
+    },
+    "error": {
+      "cannot_connect": "Het apparaat kon niet worden bereikt. Controleer het IP-adres, of het is ingeschakeld en op hetzelfde netwerk zit, en de poort (80 voor nieuwere modellen, 8080 voor Gen5 / EYEFI-2).",
+      "invalid_response": "Er antwoordde iets op dat adres, maar het waren geen Eyedro-/getdata-gegevens voor het gekozen apparaattype. Controleer het IP, de poort en het apparaattype.",
+      "invalid_host": "Voer alleen de hostnaam of het IP-adres van de monitor in, zonder http://, pad of poort. Zet de poort in het poortveld.",
+      "invalid_device_type": "Kies een apparaattype: elektriciteitsmonitor, temperatuurmonitor of doorstroommeter."
+    },
+    "step": {
+      "reconfigure": {
+        "data": {
+          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]",
+          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+        },
+        "description": "Werk het adres van de monitor bij als het IP is veranderd, of corrigeer het apparaattype. Entiteiten, geschiedenis en energietotalen blijven behouden. Een DHCP-reservering in je router voorkomt adreswijzigingen.",
+        "title": "PowerEye opnieuw configureren"
+      },
+      "user": {
+        "data": {
+          "device_type": "Apparaattype",
+          "host": "Host / IP-adres",
+          "name": "Naam",
+          "port": "Poort (optioneel)"
+        },
+        "description": "Kies eerst het apparaattype: elektriciteitsmonitor, temperatuurmonitor of doorstroommeter. Temperatuurmonitors en doorstroommeters antwoorden met dezelfde datavorm, dus aan deze keuze herkent PowerEye welke het is. Voer daarna de hostnaam of het IP-adres van de monitor in je lokale netwerk in, zonder http://, pad of poort. Laat de poort leeg om automatisch 80 en daarna 8080 te proberen. Gen5-/EYEFI-2-apparaten gebruiken meestal 8080 en moeten één keer verbinding maken met MyEyedro voordat de lokale API werkt.",
+        "title": "PowerEye toevoegen"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Poll-interval",
+          "import_price_per_kwh": "Elektriciteitsprijs per kWh (0 = geen kostensensoren)",
+          "export_price_per_kwh": "Terugleverprijs per kWh (leeg = gelijk aan afname, 0 = geen vergoeding)",
+          "rate_plan_type": "Tarief (zoals cloudrekening, lokaal berekend)",
+          "peak_price_per_kwh": "Tijdgebonden: piekprijs per kWh",
+          "offpeak_price_per_kwh": "Tijdgebonden: dalprijs per kWh",
+          "peak_start_hour": "Tijdgebonden: piek begint om uur (0-23, lokaal)",
+          "peak_end_hour": "Tijdgebonden: piek eindigt om uur (0-23, lokaal)",
+          "weekend_all_offpeak": "Tijdgebonden: weekenden volledig dal",
+          "tier_threshold_kwh": "Getrapt: eerste kWh per maand tegen bovenstaande prijs",
+          "tier2_price_per_kwh": "Getrapt: prijs per kWh daarboven",
+          "daily_charge": "Vaste dagelijkse kosten (basis-/servicekosten, 0 = geen)",
+          "billing_cycle_start_day": "Startdag factureringscyclus (1-28, dag waarop kosten deze maand resetten)",
+          "tax_percent": "Percentage belastingen/heffingen erbij (0 = geen; ingevoerde prijzen zijn exclusief belasting)",
+          "summer_start_month": "Seizoen: zomer begint in maand (1-12)",
+          "winter_start_month": "Seizoen: winter begint in maand (1-12)",
+          "summer_import_price_per_kwh": "Seizoen vast: zomerprijs per kWh (0 = basisprijs)",
+          "winter_import_price_per_kwh": "Seizoen vast: winterprijs per kWh (0 = basisprijs)",
+          "summer_peak_price_per_kwh": "Seizoen tijdgebonden: zomerpiekprijs per kWh (0 = basis)",
+          "summer_offpeak_price_per_kwh": "Seizoen tijdgebonden: zomerdalprijs per kWh (0 = basis)",
+          "winter_peak_price_per_kwh": "Seizoen tijdgebonden: winterpiekprijs per kWh (0 = basis)",
+          "winter_offpeak_price_per_kwh": "Seizoen tijdgebonden: winterdalprijs per kWh (0 = basis)",
+          "high_power_threshold_w": "Drempel hoog-vermogenalarm in watt (0 = uit)",
+          "channel_1_name": "Naam kanaal 1 (optioneel)",
+          "channel_2_name": "Naam kanaal 2 (optioneel)",
+          "channel_3_name": "Naam kanaal 3 (optioneel)",
+          "channel_4_name": "Naam kanaal 4 (optioneel)",
+          "pulses_per_unit": "Doorstroming: pulsen per volume-eenheid (0 = alleen pulsentelling)",
+          "flow_unit": "Doorstroming: volume-eenheid"
+        },
+        "description": "Poll-interval: standaard 10 seconden, één verzoek per poll. Elektriciteitsmonitors: stel hier je tarief in zoals het MyEyedro-cloudrekeningprofiel — vaste prijs, tijdgebonden piek/dal of getrapt — met de prijzen van je elektriciteitsrekening, plus optionele vaste dagelijkse kosten, startdag van de factureringscyclus, percentage belastingen/heffingen (ingevoerde prijzen zijn exclusief belasting) en optionele zomer-/winterprijzen van je rekening of de website van je leverancier; kosten worden lokaal berekend en voegen sensoren toe voor Kosten per uur / vandaag / deze maand en Huidig tarief. Of laat prijzen op 0 en gebruik de kosten van het Energie-dashboard van Home Assistant — jouw keuze. De drempel voegt een binaire sensor Hoog vermogen toe en vuurt eyedro_high_power-events af voor automatiseringen. Doorstroommeters: voer de pulsen per eenheid van het typeplaatje van de meter in (bijvoorbeeld 1000 pulsen per liter) en kies de eenheid om Volume- en Doorstromingssensoren toe te voegen; laat 0 voor alleen pulsentelling. Kanaalnamen hernoemen de entiteiten van dat kanaal.",
+        "title": "PowerEye-opties"
+      }
+    }
+  },
+  "selector": {
+    "rate_plan_type": {
+      "options": {
+        "flat": "Vast — één prijs",
+        "time_of_use": "Tijdgebonden — piek / dal",
+        "tiered": "Getrapt — eerste kWh goedkoper/duurder"
+      }
+    },
+    "device_type": {
+      "options": {
+        "electricity": "Elektriciteitsmonitor",
+        "temperature": "Temperatuurmonitor",
+        "flow": "Doorstroommeter"
+      }
+    },
+    "flow_unit": {
+      "options": {
+        "litre": "Liter",
+        "gallon": "Gallon",
+        "cubic_foot": "Kubieke voet"
+      }
+    }
+  }
+}

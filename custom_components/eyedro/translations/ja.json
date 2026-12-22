@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "この Eyedro ホストはすでに設定されています。同じデバイスを別のポートやホスト名/IP で再度追加することはできません。",
+      "reconfigure_successful": "再設定が完了しました。"
+    },
+    "error": {
+      "cannot_connect": "デバイスに接続できませんでした。IP アドレス、電源が入って同じネットワーク上にあること、ポート（新しいモデルは 80、Gen5 / EYEFI-2 は 8080）を確認してください。",
+      "invalid_response": "そのアドレスで何かが応答しましたが、選択したデバイス種別用の Eyedro /getdata データではありませんでした。IP、ポート、デバイス種別を確認してください。",
+      "invalid_host": "モニターのホスト名または IP アドレスのみを入力してください。http://、パス、ポートは含めないでください。ポートはポート欄に入力してください。",
+      "invalid_device_type": "デバイス種別を選択してください: 電力モニター、温度モニター、流量計のいずれかです。"
+    },
+    "step": {
+      "reconfigure": {
+        "data": {
+          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]",
+          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+        },
+        "description": "IP が変わった場合はモニターのアドレスを更新するか、デバイス種別を修正してください。エンティティ、履歴、エネルギー合計は保持されます。ルーターで DHCP 予約をするとアドレス変更を防げます。",
+        "title": "PowerEye を再設定"
+      },
+      "user": {
+        "data": {
+          "device_type": "デバイス種別",
+          "host": "ホスト / IP アドレス",
+          "name": "名前",
+          "port": "ポート（任意）"
+        },
+        "description": "まずデバイス種別を選択してください: 電力モニター、温度モニター、流量計のいずれかです。温度モニターと流量計は同じ形式のデータで応答するため、この選択によって PowerEye がどちらかを判別します。次に、ローカルネットワーク上のモニターのホスト名または IP アドレスを、http://、パス、ポートなしで入力してください。ポートを空欄にすると、80、次に 8080 を自動で試します。Gen5 / EYEFI-2 デバイスは通常 8080 を使用し、ローカル API が動作する前に一度 MyEyedro に接続する必要があります。",
+        "title": "PowerEye を追加"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "ポーリング間隔",
+          "import_price_per_kwh": "kWh あたりの電気料金（0 = コストセンサーなし）",
+          "export_price_per_kwh": "kWh あたりの売電価格（空欄 = 買電と同じ、0 = クレジットなし）",
+          "rate_plan_type": "料金プラン（クラウド請求形式、ローカルで計算）",
+          "peak_price_per_kwh": "時間帯別: ピーク時の kWh あたり価格",
+          "offpeak_price_per_kwh": "時間帯別: オフピーク時の kWh あたり価格",
+          "peak_start_hour": "時間帯別: ピーク開始時刻（0-23、現地時間）",
+          "peak_end_hour": "時間帯別: ピーク終了時刻（0-23、現地時間）",
+          "weekend_all_offpeak": "時間帯別: 週末は終日オフピーク",
+          "tier_threshold_kwh": "段階制: 月の最初の kWh は上記の価格",
+          "tier2_price_per_kwh": "段階制: それを超えた分の kWh あたり価格",
+          "daily_charge": "固定の日額料金（基本/サービス料金、0 = なし）",
+          "billing_cycle_start_day": "請求サイクル開始日（1-28、今月のコストがリセットされる日）",
+          "tax_percent": "上乗せする税金/手数料の割合（0 = なし。入力価格は税抜き）",
+          "summer_start_month": "季節別: 夏の開始月（1-12）",
+          "winter_start_month": "季節別: 冬の開始月（1-12）",
+          "summer_import_price_per_kwh": "季節別固定: 夏の kWh あたり価格（0 = 基本価格）",
+          "winter_import_price_per_kwh": "季節別固定: 冬の kWh あたり価格（0 = 基本価格）",
+          "summer_peak_price_per_kwh": "季節別時間帯: 夏のピーク kWh あたり価格（0 = 基本）",
+          "summer_offpeak_price_per_kwh": "季節別時間帯: 夏のオフピーク kWh あたり価格（0 = 基本）",
+          "winter_peak_price_per_kwh": "季節別時間帯: 冬のピーク kWh あたり価格（0 = 基本）",
+          "winter_offpeak_price_per_kwh": "季節別時間帯: 冬のオフピーク kWh あたり価格（0 = 基本）",
+          "high_power_threshold_w": "高電力アラートのしきい値（ワット、0 = オフ）",
+          "channel_1_name": "チャンネル 1 の名前（任意）",
+          "channel_2_name": "チャンネル 2 の名前（任意）",
+          "channel_3_name": "チャンネル 3 の名前（任意）",
+          "channel_4_name": "チャンネル 4 の名前（任意）",
+          "pulses_per_unit": "流量: 体積単位あたりのパルス数（0 = パルス数のみ）",
+          "flow_unit": "流量: 体積の単位"
+        },
+        "description": "ポーリング間隔: デフォルト 10 秒、1 回のポーリングにつき 1 リクエスト。電力モニター: MyEyedro のクラウド請求プロファイルのように、電気料金明細の価格を使って料金プランをここで設定してください — 固定価格、時間帯別ピーク/オフピーク、段階制 — 任意の固定日額料金、請求サイクル開始日、税金/手数料の割合（入力価格は税抜きとみなします）、明細や電力会社のサイトから入力する任意の夏/冬の季節価格も設定できます。コストはローカルで計算され、1 時間あたり / 今日 / 今月のコストと現在の単価のセンサーが追加されます。または価格を 0 のままにして、Home Assistant のエネルギーダッシュボードのコストを使うこともできます。しきい値を設定すると高電力バイナリセンサーが追加され、オートメーション用の eyedro_high_power イベントが発生します。流量計: メーターの仕様プレートから単位あたりのパルス数（例: 1 リットルあたり 1000 パルス）を入力し、単位を選択すると、体積と流量のセンサーが追加されます。0 のままではパルス数のみです。チャンネル名はそのチャンネルのエンティティ名を変更します。",
+        "title": "PowerEye オプション"
+      }
+    }
+  },
+  "selector": {
+    "rate_plan_type": {
+      "options": {
+        "flat": "固定 — 1 つの価格",
+        "time_of_use": "時間帯別 — ピーク / オフピーク",
+        "tiered": "段階制 — 最初の kWh が安い/高い"
+      }
+    },
+    "device_type": {
+      "options": {
+        "electricity": "電力モニター",
+        "temperature": "温度モニター",
+        "flow": "流量計"
+      }
+    },
+    "flow_unit": {
+      "options": {
+        "litre": "リットル",
+        "gallon": "ガロン",
+        "cubic_foot": "立方フィート"
+      }
+    }
+  }
+}

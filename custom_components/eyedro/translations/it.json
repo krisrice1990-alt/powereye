@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Questo host Eyedro è già configurato. Lo stesso dispositivo non può essere aggiunto di nuovo su un'altra porta o tramite hostname/IP.",
+      "reconfigure_successful": "Riconfigurazione riuscita."
+    },
+    "error": {
+      "cannot_connect": "Impossibile raggiungere il dispositivo. Controlla l'indirizzo IP, che sia alimentato e sulla stessa rete, e la porta (80 per i modelli più recenti, 8080 per Gen5 / EYEFI-2).",
+      "invalid_response": "Qualcosa ha risposto a quell'indirizzo, ma non erano dati /getdata Eyedro per il tipo di dispositivo scelto. Controlla IP, porta e tipo di dispositivo.",
+      "invalid_host": "Inserisci solo il nome host o l'indirizzo IP del monitor, senza http://, percorso o porta. Metti la porta nel campo della porta.",
+      "invalid_device_type": "Scegli un tipo di dispositivo: monitor di elettricità, monitor di temperatura o misuratore di flusso."
+    },
+    "step": {
+      "reconfigure": {
+        "data": {
+          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]",
+          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+        },
+        "description": "Aggiorna l'indirizzo del monitor se la sua IP è cambiata, o correggi il tipo di dispositivo. Entità, cronologia e totali di energia vengono conservati. Una prenotazione DHCP nel router impedisce i cambi di indirizzo.",
+        "title": "Riconfigura PowerEye"
+      },
+      "user": {
+        "data": {
+          "device_type": "Tipo di dispositivo",
+          "host": "Host / indirizzo IP",
+          "name": "Nome",
+          "port": "Porta (opzionale)"
+        },
+        "description": "Scegli prima il tipo di dispositivo: monitor di elettricità, monitor di temperatura o misuratore di flusso. I monitor di temperatura e i misuratori di flusso rispondono con lo stesso formato di dati, quindi questa scelta è il modo in cui PowerEye li distingue. Poi inserisci il nome host o l'indirizzo IP del monitor sulla tua rete locale, senza http://, percorso o porta. Lascia la porta vuota per provare automaticamente 80, poi 8080. I dispositivi Gen5 / EYEFI-2 di solito usano 8080 e devono collegarsi una volta a MyEyedro prima che l'API locale funzioni.",
+        "title": "Aggiungi PowerEye"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Intervallo di polling",
+          "import_price_per_kwh": "Prezzo dell'elettricità per kWh (0 = nessun sensore di costo)",
+          "export_price_per_kwh": "Prezzo di esportazione per kWh (vuoto = uguale all'import, 0 = nessun credito)",
+          "rate_plan_type": "Tariffa (stile bolletta cloud, calcolata localmente)",
+          "peak_price_per_kwh": "Fasce orarie: prezzo di punta per kWh",
+          "offpeak_price_per_kwh": "Fasce orarie: prezzo fuori punta per kWh",
+          "peak_start_hour": "Fasce orarie: la punta inizia all'ora (0-23, locale)",
+          "peak_end_hour": "Fasce orarie: la punta finisce all'ora (0-23, locale)",
+          "weekend_all_offpeak": "Fasce orarie: weekend tutto fuori punta",
+          "tier_threshold_kwh": "A scaglioni: primi kWh al mese al prezzo sopra",
+          "tier2_price_per_kwh": "A scaglioni: prezzo per kWh oltre tale soglia",
+          "daily_charge": "Costo giornaliero fisso (costo base/servizio, 0 = nessuno)",
+          "billing_cycle_start_day": "Giorno di inizio del ciclo di fatturazione (1-28, giorno in cui si azzera il costo del mese)",
+          "tax_percent": "Percentuale di tasse/commissioni aggiunta (0 = nessuna; i prezzi inseriti escludono le tasse)",
+          "summer_start_month": "Stagionale: l'estate inizia nel mese (1-12)",
+          "winter_start_month": "Stagionale: l'inverno inizia nel mese (1-12)",
+          "summer_import_price_per_kwh": "Stagionale fissa: prezzo estivo per kWh (0 = prezzo base)",
+          "winter_import_price_per_kwh": "Stagionale fissa: prezzo invernale per kWh (0 = prezzo base)",
+          "summer_peak_price_per_kwh": "Stagionale a fasce: prezzo di punta estivo per kWh (0 = base)",
+          "summer_offpeak_price_per_kwh": "Stagionale a fasce: prezzo fuori punta estivo per kWh (0 = base)",
+          "winter_peak_price_per_kwh": "Stagionale a fasce: prezzo di punta invernale per kWh (0 = base)",
+          "winter_offpeak_price_per_kwh": "Stagionale a fasce: prezzo fuori punta invernale per kWh (0 = base)",
+          "high_power_threshold_w": "Soglia di allarme potenza elevata in watt (0 = disattivata)",
+          "channel_1_name": "Nome canale 1 (opzionale)",
+          "channel_2_name": "Nome canale 2 (opzionale)",
+          "channel_3_name": "Nome canale 3 (opzionale)",
+          "channel_4_name": "Nome canale 4 (opzionale)",
+          "pulses_per_unit": "Flusso: impulsi per unità di volume (0 = solo conteggio impulsi)",
+          "flow_unit": "Flusso: unità di volume"
+        },
+        "description": "Intervallo di polling: predefinito 10 secondi, una richiesta per polling. Monitor di elettricità: imposta qui la tua tariffa come il profilo bolletta cloud MyEyedro — prezzo fisso, fasce orarie punta/fuori punta o a scaglioni — usando i prezzi della tua bolletta elettrica, più un costo giornaliero fisso opzionale, giorno di inizio del ciclo di fatturazione, percentuale di tasse/commissioni (i prezzi inseriti si intendono tasse escluse) e prezzi stagionali estivi/invernali opzionali presi dalla bolletta o dal sito del fornitore; il costo è calcolato localmente e aggiunge sensori Costo per ora / oggi / questo mese e Prezzo attuale. Oppure lascia i prezzi a 0 e usa il costo della dashboard Energia di Home Assistant: a te la scelta. La soglia aggiunge un sensore binario Potenza elevata e attiva eventi eyedro_high_power per le automazioni. Misuratori di flusso: inserisci gli impulsi per unità dalla targhetta del contatore (ad esempio 1000 impulsi per litro) e scegli l'unità per aggiungere sensori Volume e Portata; lascia 0 per il solo conteggio impulsi. I nomi dei canali rinominano le entità di quel canale.",
+        "title": "Opzioni PowerEye"
+      }
+    }
+  },
+  "selector": {
+    "rate_plan_type": {
+      "options": {
+        "flat": "Fissa — un solo prezzo",
+        "time_of_use": "Fasce orarie — punta / fuori punta",
+        "tiered": "A scaglioni — primi kWh più economici/cari"
+      }
+    },
+    "device_type": {
+      "options": {
+        "electricity": "Monitor di elettricità",
+        "temperature": "Monitor di temperatura",
+        "flow": "Misuratore di flusso"
+      }
+    },
+    "flow_unit": {
+      "options": {
+        "litre": "Litro",
+        "gallon": "Gallone",
+        "cubic_foot": "Piede cubo"
+      }
+    }
+  }
+}

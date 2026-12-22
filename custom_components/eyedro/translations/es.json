@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Este host Eyedro ya está configurado. El mismo dispositivo no se puede añadir otra vez con otro puerto ni por nombre de host/IP.",
+      "reconfigure_successful": "Reconfiguración correcta."
+    },
+    "error": {
+      "cannot_connect": "No se pudo contactar con el dispositivo. Comprueba la dirección IP, que esté encendido y en la misma red, y el puerto (80 en modelos nuevos, 8080 en Gen5 / EYEFI-2).",
+      "invalid_response": "Algo respondió en esa dirección, pero no eran datos /getdata de Eyedro para el tipo de dispositivo elegido. Comprueba la IP, el puerto y el tipo de dispositivo.",
+      "invalid_host": "Introduce solo el nombre de host o la dirección IP del monitor, sin http://, ruta ni puerto. Pon el puerto en el campo del puerto.",
+      "invalid_device_type": "Elige un tipo de dispositivo: monitor de electricidad, monitor de temperatura o medidor de caudal."
+    },
+    "step": {
+      "reconfigure": {
+        "data": {
+          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]",
+          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+        },
+        "description": "Actualiza la dirección del monitor si su IP cambió, o corrige el tipo de dispositivo. Se conservan las entidades, el historial y los totales de energía. Una reserva DHCP en tu router evita cambios de dirección.",
+        "title": "Reconfigurar PowerEye"
+      },
+      "user": {
+        "data": {
+          "device_type": "Tipo de dispositivo",
+          "host": "Host / dirección IP",
+          "name": "Nombre",
+          "port": "Puerto (opcional)"
+        },
+        "description": "Elige primero el tipo de dispositivo: monitor de electricidad, monitor de temperatura o medidor de caudal. Los monitores de temperatura y los medidores de caudal responden con el mismo formato de datos, así que esta elección es como PowerEye sabe cuál es. Después introduce el nombre de host o la dirección IP del monitor en tu red local, sin http://, ruta ni puerto. Deja el puerto vacío para probar automáticamente el 80 y luego el 8080. Los dispositivos Gen5 / EYEFI-2 suelen usar el 8080 y deben conectarse una vez a MyEyedro antes de que funcione la API local.",
+        "title": "Añadir PowerEye"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Intervalo de consulta",
+          "import_price_per_kwh": "Precio de la electricidad por kWh (0 = sin sensores de coste)",
+          "export_price_per_kwh": "Precio de exportación por kWh (vacío = igual que importación, 0 = sin crédito)",
+          "rate_plan_type": "Tarifa (estilo factura en la nube, calculado localmente)",
+          "peak_price_per_kwh": "Discriminación horaria: precio punta por kWh",
+          "offpeak_price_per_kwh": "Discriminación horaria: precio valle por kWh",
+          "peak_start_hour": "Discriminación horaria: la punta empieza a la hora (0-23, local)",
+          "peak_end_hour": "Discriminación horaria: la punta termina a la hora (0-23, local)",
+          "weekend_all_offpeak": "Discriminación horaria: fines de semana todo valle",
+          "tier_threshold_kwh": "Por tramos: primeros kWh al mes al precio anterior",
+          "tier2_price_per_kwh": "Por tramos: precio por kWh por encima de eso",
+          "daily_charge": "Cargo diario fijo (cargo básico/de servicio, 0 = ninguno)",
+          "billing_cycle_start_day": "Día de inicio del ciclo de facturación (1-28, día en que se reinicia el coste de este mes)",
+          "tax_percent": "Porcentaje de impuestos/tasas añadido (0 = ninguno; los precios introducidos no incluyen impuestos)",
+          "summer_start_month": "Estacional: el verano empieza en el mes (1-12)",
+          "winter_start_month": "Estacional: el invierno empieza en el mes (1-12)",
+          "summer_import_price_per_kwh": "Estacional fija: precio de verano por kWh (0 = precio base)",
+          "winter_import_price_per_kwh": "Estacional fija: precio de invierno por kWh (0 = precio base)",
+          "summer_peak_price_per_kwh": "Estacional con discriminación horaria: precio punta de verano por kWh (0 = base)",
+          "summer_offpeak_price_per_kwh": "Estacional con discriminación horaria: precio valle de verano por kWh (0 = base)",
+          "winter_peak_price_per_kwh": "Estacional con discriminación horaria: precio punta de invierno por kWh (0 = base)",
+          "winter_offpeak_price_per_kwh": "Estacional con discriminación horaria: precio valle de invierno por kWh (0 = base)",
+          "high_power_threshold_w": "Umbral de alerta de potencia alta en vatios (0 = desactivado)",
+          "channel_1_name": "Nombre del canal 1 (opcional)",
+          "channel_2_name": "Nombre del canal 2 (opcional)",
+          "channel_3_name": "Nombre del canal 3 (opcional)",
+          "channel_4_name": "Nombre del canal 4 (opcional)",
+          "pulses_per_unit": "Caudal: pulsos por unidad de volumen (0 = solo recuento de pulsos)",
+          "flow_unit": "Caudal: unidad de volumen"
+        },
+        "description": "Intervalo de consulta: 10 segundos por defecto, una solicitud por consulta. Monitores de electricidad: configura aquí tu tarifa como el perfil de factura en la nube de MyEyedro — precio fijo, discriminación horaria punta/valle o por tramos — con los precios de tu factura eléctrica, más un cargo diario fijo opcional, día de inicio del ciclo de facturación, porcentaje de impuestos/tasas (se asume que los precios introducidos no incluyen impuestos) y precios estacionales opcionales de verano/invierno tomados de tu factura o de la web de tu compañía; el coste se calcula localmente y añade sensores de Coste por hora / hoy / este mes y Precio actual. O deja los precios a 0 y usa el coste del panel de Energía de Home Assistant: tú eliges. El umbral añade un sensor binario de Potencia alta y dispara eventos eyedro_high_power para automatizaciones. Medidores de caudal: introduce los pulsos por unidad de la placa de especificaciones del medidor (por ejemplo, 1000 pulsos por litro) y elige la unidad para añadir sensores de Volumen y Caudal; déjalo a 0 para solo el recuento de pulsos. Los nombres de canal renombran las entidades de ese canal.",
+        "title": "Opciones de PowerEye"
+      }
+    }
+  },
+  "selector": {
+    "rate_plan_type": {
+      "options": {
+        "flat": "Fija — un solo precio",
+        "time_of_use": "Discriminación horaria — punta / valle",
+        "tiered": "Por tramos — primeros kWh más baratos/caros"
+      }
+    },
+    "device_type": {
+      "options": {
+        "electricity": "Monitor de electricidad",
+        "temperature": "Monitor de temperatura",
+        "flow": "Medidor de caudal"
+      }
+    },
+    "flow_unit": {
+      "options": {
+        "litre": "Litro",
+        "gallon": "Galón",
+        "cubic_foot": "Pie cúbico"
+      }
+    }
+  }
+}

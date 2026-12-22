@@ -167,3 +167,18 @@ test("discoverEntities with only temperature/flow entities finds no power group"
   assert.equal(found.total_power, undefined);
   assert.deepEqual(found.channels, []);
 });
+
+test("localize picks card language with regional fallback", () => {
+  assert.equal(helpers.localize("fr").total_power, "Puissance totale");
+  assert.equal(helpers.localize("pt-BR"), helpers.STRINGS.pt);
+  assert.equal(helpers.localize("zh-Hant"), helpers.STRINGS["zh-Hans"]);
+  assert.equal(helpers.localize("zh"), helpers.STRINGS["zh-Hans"]);
+  assert.equal(helpers.localize("xx-YY"), helpers.STRINGS.en);
+  assert.equal(helpers.localize(undefined), helpers.STRINGS.en);
+  const enKeys = Object.keys(helpers.STRINGS.en).sort();
+  for (const [lang, table] of Object.entries(helpers.STRINGS)) {
+    assert.deepEqual(Object.keys(table).sort(), enKeys, lang);
+    assert.equal(table.axis.length, 5, lang);
+  }
+  assert.equal(helpers.fmt(null, 2, helpers.localize("de").unavailable), "Nicht verfügbar");
+});

@@ -13,6 +13,14 @@ account is used by this integration, and nothing leaves your network.
 
 Confirmed working on Eyedro EMW.EYEFI.2 (firmware 3.16.6).
 
+## Languages
+
+Setup, options, and the dashboard card follow your Home Assistant
+language: English, Spanish, French, German, Italian, Portuguese,
+Dutch, Polish, Japanese, and Simplified Chinese. Entity names are
+still English — channel names in the options rename a channel's
+entities to whatever you like.
+
 ## Supported models
 
 Built for the Wi-Fi/Ethernet monitors that expose the local

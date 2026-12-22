@@ -1,0 +1,97 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "此 Eyedro 主机已配置。同一设备不能通过其他端口或主机名/IP 再次添加。",
+      "reconfigure_successful": "重新配置成功。"
+    },
+    "error": {
+      "cannot_connect": "无法连接设备。请检查 IP 地址、设备是否已通电并位于同一网络，以及端口（较新型号为 80，Gen5 / EYEFI-2 为 8080）。",
+      "invalid_response": "该地址有响应，但不是所选设备类型的 Eyedro /getdata 数据。请检查 IP、端口和设备类型。",
+      "invalid_host": "仅输入监测器的主机名或 IP 地址，不要包含 http://、路径或端口。端口请填入端口字段。",
+      "invalid_device_type": "请选择设备类型：电力监测器、温度监测器或流量计。"
+    },
+    "step": {
+      "reconfigure": {
+        "data": {
+          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]",
+          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+        },
+        "description": "如果监测器的 IP 已更改，请更新其地址，或更正设备类型。实体、历史记录和电量总计都会保留。在路由器中设置 DHCP 保留可防止地址更改。",
+        "title": "重新配置 PowerEye"
+      },
+      "user": {
+        "data": {
+          "device_type": "设备类型",
+          "host": "主机 / IP 地址",
+          "name": "名称",
+          "port": "端口（可选）"
+        },
+        "description": "先选择设备类型：电力监测器、温度监测器或流量计。温度监测器和流量计以相同的数据格式响应，因此 PowerEye 靠这一选择来区分它们。然后输入本地网络中监测器的主机名或 IP 地址，不要包含 http://、路径或端口。端口留空将自动尝试 80，然后 8080。Gen5 / EYEFI-2 设备通常使用 8080，并且必须先连接一次 MyEyedro，本地 API 才能工作。",
+        "title": "添加 PowerEye"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "轮询间隔",
+          "import_price_per_kwh": "每 kWh 电价（0 = 无费用传感器）",
+          "export_price_per_kwh": "每 kWh 售电价格（留空 = 与购电相同，0 = 无抵扣）",
+          "rate_plan_type": "电价方案（云端账单样式，本地计算）",
+          "peak_price_per_kwh": "分时：高峰每 kWh 价格",
+          "offpeak_price_per_kwh": "分时：低谷每 kWh 价格",
+          "peak_start_hour": "分时：高峰开始小时（0-23，本地时间）",
+          "peak_end_hour": "分时：高峰结束小时（0-23，本地时间）",
+          "weekend_all_offpeak": "分时：周末全天低谷",
+          "tier_threshold_kwh": "阶梯：每月前段 kWh 按上述价格",
+          "tier2_price_per_kwh": "阶梯：超出部分的每 kWh 价格",
+          "daily_charge": "固定每日费用（基本/服务费，0 = 无）",
+          "billing_cycle_start_day": "账单周期开始日（1-28，本月费用重置日）",
+          "tax_percent": "附加税费百分比（0 = 无；输入的价格不含税）",
+          "summer_start_month": "季节：夏季开始月份（1-12）",
+          "winter_start_month": "季节：冬季开始月份（1-12）",
+          "summer_import_price_per_kwh": "季节固定：夏季每 kWh 价格（0 = 基础价格）",
+          "winter_import_price_per_kwh": "季节固定：冬季每 kWh 价格（0 = 基础价格）",
+          "summer_peak_price_per_kwh": "季节分时：夏季高峰每 kWh 价格（0 = 基础）",
+          "summer_offpeak_price_per_kwh": "季节分时：夏季低谷每 kWh 价格（0 = 基础）",
+          "winter_peak_price_per_kwh": "季节分时：冬季高峰每 kWh 价格（0 = 基础）",
+          "winter_offpeak_price_per_kwh": "季节分时：冬季低谷每 kWh 价格（0 = 基础）",
+          "high_power_threshold_w": "高功率警报阈值（瓦，0 = 关闭）",
+          "channel_1_name": "通道 1 名称（可选）",
+          "channel_2_name": "通道 2 名称（可选）",
+          "channel_3_name": "通道 3 名称（可选）",
+          "channel_4_name": "通道 4 名称（可选）",
+          "pulses_per_unit": "流量：每单位体积的脉冲数（0 = 仅脉冲计数）",
+          "flow_unit": "流量：体积单位"
+        },
+        "description": "轮询间隔：默认 10 秒，每次轮询一个请求。电力监测器：在此处像 MyEyedro 云端账单资料一样设置电价方案——固定价格、分时高峰/低谷或阶梯——使用电费账单上的价格，还可设置可选的固定每日费用、账单周期开始日、税费百分比（输入的价格视为不含税），以及从账单或电力公司网站输入的可选夏季/冬季季节价格；费用在本地计算，并添加每小时 / 今日 / 本月费用和当前电价传感器。或者将价格留为 0，改用 Home Assistant 能源仪表板的费用——由你选择。阈值会添加高功率二进制传感器，并触发 eyedro_high_power 事件供自动化使用。流量计：输入流量计铭牌上的每单位脉冲数（例如每升 1000 个脉冲）并选择单位，以添加体积和流量传感器；留为 0 则仅脉冲计数。通道名称会重命名该通道的实体。",
+        "title": "PowerEye 选项"
+      }
+    }
+  },
+  "selector": {
+    "rate_plan_type": {
+      "options": {
+        "flat": "固定 — 单一价格",
+        "time_of_use": "分时 — 高峰 / 低谷",
+        "tiered": "阶梯 — 前段 kWh 更便宜/更贵"
+      }
+    },
+    "device_type": {
+      "options": {
+        "electricity": "电力监测器",
+        "temperature": "温度监测器",
+        "flow": "流量计"
+      }
+    },
+    "flow_unit": {
+      "options": {
+        "litre": "升",
+        "gallon": "加仑",
+        "cubic_foot": "立方英尺"
+      }
+    }
+  }
+}
