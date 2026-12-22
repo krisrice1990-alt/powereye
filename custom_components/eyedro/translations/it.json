@@ -2,13 +2,16 @@
   "config": {
     "abort": {
       "already_configured": "Questo host Eyedro è già configurato. Lo stesso dispositivo non può essere aggiunto di nuovo su un'altra porta o tramite hostname/IP.",
-      "reconfigure_successful": "Riconfigurazione riuscita."
+      "reconfigure_successful": "Riconfigurazione riuscita.",
+      "backup_cleared": "Backup delle impostazioni eliminato. Eliminando e riaggiungendo PowerEye si ripartirà da zero."
     },
     "error": {
       "cannot_connect": "Impossibile raggiungere il dispositivo. Controlla l'indirizzo IP, che sia alimentato e sulla stessa rete, e la porta (80 per i modelli più recenti, 8080 per Gen5 / EYEFI-2).",
       "invalid_response": "Qualcosa ha risposto a quell'indirizzo, ma non erano dati /getdata Eyedro per il tipo di dispositivo scelto. Controlla IP, porta e tipo di dispositivo.",
       "invalid_host": "Inserisci solo il nome host o l'indirizzo IP del monitor, senza http://, percorso o porta. Metti la porta nel campo della porta.",
-      "invalid_device_type": "Scegli un tipo di dispositivo: monitor di elettricità, monitor di temperatura o misuratore di flusso."
+      "invalid_device_type": "Scegli un tipo di dispositivo: monitor di elettricità, monitor di temperatura o misuratore di flusso.",
+      "restore_mismatch": "Il dispositivo a quell'indirizzo ha risposto con un numero di canali diverso dalla configurazione salvata, quindi potrebbe essere un'altra unità. Le impostazioni salvate non sono state applicate. Controlla l'indirizzo oppure configuralo come nuovo dispositivo.",
+      "restore_not_found": "Quella configurazione salvata non è più disponibile. Scegline un'altra o configura un nuovo dispositivo."
     },
     "step": {
       "reconfigure": {
@@ -29,6 +32,27 @@
         },
         "description": "Scegli prima il tipo di dispositivo: monitor di elettricità, monitor di temperatura o misuratore di flusso. I monitor di temperatura e i misuratori di flusso rispondono con lo stesso formato di dati, quindi questa scelta è il modo in cui PowerEye li distingue. Poi inserisci il nome host o l'indirizzo IP del monitor sulla tua rete locale, senza http://, percorso o porta. Lascia la porta vuota per provare automaticamente 80, poi 8080. I dispositivi Gen5 / EYEFI-2 di solito usano 8080 e devono collegarsi una volta a MyEyedro prima che l'API locale funzioni.",
         "title": "Aggiungi PowerEye"
+      },
+      "saved": {
+        "title": "Configurazione PowerEye salvata trovata",
+        "description": "PowerEye ha salvato le impostazioni di una configurazione precedente. Ripristinale per non dover riscrivere tutto, configura invece un nuovo dispositivo oppure elimina il backup salvato.",
+        "menu_options": {
+          "restore": "Ripristina impostazioni salvate",
+          "new_device": "Configura un nuovo dispositivo",
+          "clear_backup": "Elimina backup salvato"
+        }
+      },
+      "restore": {
+        "title": "Ripristina impostazioni salvate",
+        "description": "Scegli la configurazione salvata da ripristinare. Ripristina solo sulla stessa unità fisica da cui proviene: torneranno nome, opzioni, piano tariffario, nomi dei canali ed entità/aree rinominate. PowerEye verifica che il dispositivo risponda come il tipo salvato con il numero di canali salvato prima di applicare qualsiasi cosa. Lascia l'host vuoto per usare l'indirizzo salvato, oppure inserisci il nuovo indirizzo se è cambiato.",
+        "data": {
+          "saved_setup": "Configurazione salvata",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+        }
+      },
+      "clear_backup": {
+        "title": "Eliminare il backup salvato?",
+        "description": "Questo elimina definitivamente il backup delle impostazioni PowerEye. Se in seguito elimini e riaggiungi l'integrazione, dovrai riscrivere tutto. La configurazione attuale non viene modificata."
       }
     }
   },
@@ -67,8 +91,19 @@
           "flow_unit": "Flusso: unità di volume"
         },
         "description": "Intervallo di polling: predefinito 10 secondi, una richiesta per polling. Monitor di elettricità: imposta qui la tua tariffa come il profilo bolletta cloud MyEyedro — prezzo fisso, fasce orarie punta/fuori punta o a scaglioni — usando i prezzi della tua bolletta elettrica, più un costo giornaliero fisso opzionale, giorno di inizio del ciclo di fatturazione, percentuale di tasse/commissioni (i prezzi inseriti si intendono tasse escluse) e prezzi stagionali estivi/invernali opzionali presi dalla bolletta o dal sito del fornitore; il costo è calcolato localmente e aggiunge sensori Costo per ora / oggi / questo mese e Prezzo attuale. Oppure lascia i prezzi a 0 e usa il costo della dashboard Energia di Home Assistant: a te la scelta. La soglia aggiunge un sensore binario Potenza elevata e attiva eventi eyedro_high_power per le automazioni. Misuratori di flusso: inserisci gli impulsi per unità dalla targhetta del contatore (ad esempio 1000 impulsi per litro) e scegli l'unità per aggiungere sensori Volume e Portata; lascia 0 per il solo conteggio impulsi. I nomi dei canali rinominano le entità di quel canale.",
-        "title": "Opzioni PowerEye"
+        "title": "Opzioni PowerEye",
+        "menu_options": {
+          "settings": "Impostazioni",
+          "clear_backup": "Elimina backup delle impostazioni"
+        }
+      },
+      "clear_backup": {
+        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
+        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
       }
+    },
+    "abort": {
+      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
     }
   },
   "selector": {
@@ -92,6 +127,12 @@
         "gallon": "Gallone",
         "cubic_foot": "Piede cubo"
       }
+    }
+  },
+  "services": {
+    "clear_settings_backup": {
+      "name": "Elimina backup delle impostazioni",
+      "description": "Elimina il backup delle impostazioni PowerEye, così eliminando e riaggiungendo l'integrazione si riparte da zero invece di ripristinare impostazioni, opzioni e nomi/aree delle entità salvati."
     }
   }
 }

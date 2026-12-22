@@ -2,13 +2,16 @@
   "config": {
     "abort": {
       "already_configured": "Este host Eyedro ya está configurado. El mismo dispositivo no se puede añadir otra vez con otro puerto ni por nombre de host/IP.",
-      "reconfigure_successful": "Reconfiguración correcta."
+      "reconfigure_successful": "Reconfiguración correcta.",
+      "backup_cleared": "Copia de seguridad de ajustes eliminada. Al eliminar y volver a añadir PowerEye, empezará desde cero."
     },
     "error": {
       "cannot_connect": "No se pudo contactar con el dispositivo. Comprueba la dirección IP, que esté encendido y en la misma red, y el puerto (80 en modelos nuevos, 8080 en Gen5 / EYEFI-2).",
       "invalid_response": "Algo respondió en esa dirección, pero no eran datos /getdata de Eyedro para el tipo de dispositivo elegido. Comprueba la IP, el puerto y el tipo de dispositivo.",
       "invalid_host": "Introduce solo el nombre de host o la dirección IP del monitor, sin http://, ruta ni puerto. Pon el puerto en el campo del puerto.",
-      "invalid_device_type": "Elige un tipo de dispositivo: monitor de electricidad, monitor de temperatura o medidor de caudal."
+      "invalid_device_type": "Elige un tipo de dispositivo: monitor de electricidad, monitor de temperatura o medidor de caudal.",
+      "restore_mismatch": "El dispositivo en esa dirección respondió con un número de canales distinto al de la configuración guardada, así que puede ser otra unidad. No se aplicaron los ajustes guardados. Compruebe la dirección o configúrelo como dispositivo nuevo.",
+      "restore_not_found": "Esa configuración guardada ya no está disponible. Elija otra o configure un dispositivo nuevo."
     },
     "step": {
       "reconfigure": {
@@ -29,6 +32,27 @@
         },
         "description": "Elige primero el tipo de dispositivo: monitor de electricidad, monitor de temperatura o medidor de caudal. Los monitores de temperatura y los medidores de caudal responden con el mismo formato de datos, así que esta elección es como PowerEye sabe cuál es. Después introduce el nombre de host o la dirección IP del monitor en tu red local, sin http://, ruta ni puerto. Deja el puerto vacío para probar automáticamente el 80 y luego el 8080. Los dispositivos Gen5 / EYEFI-2 suelen usar el 8080 y deben conectarse una vez a MyEyedro antes de que funcione la API local.",
         "title": "Añadir PowerEye"
+      },
+      "saved": {
+        "title": "Configuración guardada de PowerEye encontrada",
+        "description": "PowerEye guardó los ajustes de una configuración anterior. Restáurelos para no tener que escribir todo de nuevo, configure un dispositivo nuevo o elimine la copia guardada.",
+        "menu_options": {
+          "restore": "Restaurar ajustes guardados",
+          "new_device": "Configurar un dispositivo nuevo",
+          "clear_backup": "Eliminar copia guardada"
+        }
+      },
+      "restore": {
+        "title": "Restaurar ajustes guardados",
+        "description": "Elija la configuración guardada que quiere restaurar. Restaure solo en la misma unidad física de la que procede: volverán su nombre, opciones, plan de tarifas, nombres de canales y entidades/áreas renombradas. PowerEye comprueba que el dispositivo responde como el tipo guardado y con el número de canales guardado antes de aplicar nada. Deje el host en blanco para usar la dirección guardada o escriba la nueva dirección si cambió.",
+        "data": {
+          "saved_setup": "Configuración guardada",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+        }
+      },
+      "clear_backup": {
+        "title": "¿Eliminar la copia guardada?",
+        "description": "Esto elimina permanentemente la copia de seguridad de ajustes de PowerEye. Si luego elimina y vuelve a añadir la integración, tendrá que escribir todo de nuevo. Su configuración actual no cambia."
       }
     }
   },
@@ -67,8 +91,19 @@
           "flow_unit": "Caudal: unidad de volumen"
         },
         "description": "Intervalo de consulta: 10 segundos por defecto, una solicitud por consulta. Monitores de electricidad: configura aquí tu tarifa como el perfil de factura en la nube de MyEyedro — precio fijo, discriminación horaria punta/valle o por tramos — con los precios de tu factura eléctrica, más un cargo diario fijo opcional, día de inicio del ciclo de facturación, porcentaje de impuestos/tasas (se asume que los precios introducidos no incluyen impuestos) y precios estacionales opcionales de verano/invierno tomados de tu factura o de la web de tu compañía; el coste se calcula localmente y añade sensores de Coste por hora / hoy / este mes y Precio actual. O deja los precios a 0 y usa el coste del panel de Energía de Home Assistant: tú eliges. El umbral añade un sensor binario de Potencia alta y dispara eventos eyedro_high_power para automatizaciones. Medidores de caudal: introduce los pulsos por unidad de la placa de especificaciones del medidor (por ejemplo, 1000 pulsos por litro) y elige la unidad para añadir sensores de Volumen y Caudal; déjalo a 0 para solo el recuento de pulsos. Los nombres de canal renombran las entidades de ese canal.",
-        "title": "Opciones de PowerEye"
+        "title": "Opciones de PowerEye",
+        "menu_options": {
+          "settings": "Ajustes",
+          "clear_backup": "Eliminar copia de seguridad de ajustes"
+        }
+      },
+      "clear_backup": {
+        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
+        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
       }
+    },
+    "abort": {
+      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
     }
   },
   "selector": {
@@ -92,6 +127,12 @@
         "gallon": "Galón",
         "cubic_foot": "Pie cúbico"
       }
+    }
+  },
+  "services": {
+    "clear_settings_backup": {
+      "name": "Eliminar copia de seguridad de ajustes",
+      "description": "Elimina la copia de seguridad de ajustes de PowerEye, para que al eliminar y volver a añadir la integración empiece desde cero en lugar de restaurar ajustes, opciones y nombres/áreas de entidades guardados."
     }
   }
 }

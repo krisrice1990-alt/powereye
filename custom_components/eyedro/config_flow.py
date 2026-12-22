@@ -90,6 +90,11 @@ from .const import (
     REQUEST_TIMEOUT,
     device_type_from_data,
 )
+from .backup import (
+    async_clear_snapshots,
+    async_load_snapshots,
+    restorable_snapshots,
+)
 from .device_lock import async_config_entry_lock, async_device_lock
 from .identity import async_resolve_host, hosts_are_same, stable_device_id
 
@@ -258,9 +263,203 @@ class EyedroConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is None:
+            # Delete + re-add: offer saved setups back instead of
+            # making the user retype everything. Only snapshots not
+            # already configured are offered (see backup.py).
+            snapshots = await async_load_snapshots(self.hass)
+            self._restorable = restorable_snapshots(
+                snapshots, self.hass.config_entries.async_entries(DOMAIN)
+            )
+            if self._restorable:
+                return await self.async_step_saved()
             return await self._async_step_user_locked(None)
         async with async_config_entry_lock(self.hass):
             return await self._async_step_user_locked(user_input)
+
+    async def async_step_saved(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Menu shown when a saved setup can be restored or cleared."""
+        return self.async_show_menu(
+            step_id="saved",
+            menu_options=["restore", "new_device", "clear_backup"],
+        )
+
+    async def async_step_new_device(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Fresh setup form; a backup is never inherited silently."""
+        return await self._async_step_user_locked(None)
+
+    async def _async_restorable(self) -> dict[str, Any]:
+        snapshots = await async_load_snapshots(self.hass)
+        return restorable_snapshots(
+            snapshots, self.hass.config_entries.async_entries(DOMAIN)
+        )
+
+    @staticmethod
+    def _restore_label(snapshot: dict[str, Any]) -> str:
+        data = snapshot.get("data") or {}
+        title = snapshot.get("title") or data.get(CONF_NAME) or DEFAULT_NAME
+        device_type = device_type_from_data(data)
+        channels = data.get(CONF_CHANNEL_COUNT)
+        detail = device_type
+        if isinstance(channels, int) and not isinstance(channels, bool):
+            detail = f"{device_type}, {channels} ch"
+        return f"{title} — {data.get(CONF_HOST, '')} ({detail})"
+
+    def _restore_schema(self, restorable: dict[str, Any]) -> vol.Schema:
+        options = [
+            {"value": key, "label": self._restore_label(snapshot)}
+            for key, snapshot in sorted(
+                restorable.items(),
+                key=lambda item: item[1].get("saved_at", 0),
+                reverse=True,
+            )
+        ]
+        return vol.Schema(
+            {
+                vol.Required("saved_setup"): SelectSelector(
+                    SelectSelectorConfig(
+                        options=options,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Optional(CONF_HOST): str,
+            }
+        )
+
+    async def async_step_restore(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is None:
+            restorable = await self._async_restorable()
+            if not restorable:
+                return await self._async_step_user_locked(None)
+            return self.async_show_form(
+                step_id="restore",
+                data_schema=self._restore_schema(restorable),
+                errors={},
+            )
+        async with async_config_entry_lock(self.hass):
+            return await self._async_step_restore_locked(user_input)
+
+    async def _async_step_restore_locked(
+        self, user_input: dict[str, Any]
+    ) -> ConfigFlowResult:
+        restorable = await self._async_restorable()
+        snapshot = restorable.get(str(user_input.get("saved_setup", "")))
+        if snapshot is None:
+            return self.async_show_form(
+                step_id="restore",
+                data_schema=self._restore_schema(restorable),
+                errors={"base": "restore_not_found"},
+            )
+        saved_data = dict(snapshot.get("data") or {})
+        device_type = device_type_from_data(saved_data)
+        host_input = (user_input.get(CONF_HOST) or "").strip()
+        try:
+            host = normalize_host(host_input or saved_data[CONF_HOST])
+        except (EyedroInvalidHostError, KeyError):
+            return self.async_show_form(
+                step_id="restore",
+                data_schema=self._restore_schema(restorable),
+                errors={"base": "invalid_host"},
+            )
+        reservation_token = uuid.uuid4().hex
+        duplicate, addresses = await _async_is_duplicate(
+            self.hass, host, reservation_token=reservation_token
+        )
+        if duplicate:
+            return self.async_abort(reason="already_configured")
+        _reserve_host(self.hass, reservation_token, host, addresses)
+        try:
+            # Identity check before saved settings land: the unit at
+            # this address must answer as the saved device type with
+            # the saved channel count. Eyedro has no serial number,
+            # so this plus the user's explicit pick is the check
+            # that a reused IP does not inherit another unit's
+            # settings, name, and entity history.
+            port, channel_count, error = await _async_validate(
+                self.hass,
+                host,
+                saved_data.get(CONF_PORT),
+                device_type=device_type,
+            )
+            if error == "cannot_connect" and saved_data.get(CONF_PORT):
+                # Saved port dead (firmware/gen change): try the
+                # other standard port before giving up.
+                port, channel_count, error = await _async_validate(
+                    self.hass, host, None, device_type=device_type
+                )
+        except BaseException:
+            _finish_host_reservation(
+                self.hass, reservation_token, success=False
+            )
+            raise
+        if error is not None or port is None or channel_count is None:
+            _finish_host_reservation(
+                self.hass, reservation_token, success=False
+            )
+            return self.async_show_form(
+                step_id="restore",
+                data_schema=self._restore_schema(restorable),
+                errors={"base": error or "cannot_connect"},
+            )
+        saved_channels = saved_data.get(CONF_CHANNEL_COUNT)
+        if (
+            isinstance(saved_channels, int)
+            and not isinstance(saved_channels, bool)
+            and saved_channels != channel_count
+        ):
+            _finish_host_reservation(
+                self.hass, reservation_token, success=False
+            )
+            return self.async_show_form(
+                step_id="restore",
+                data_schema=self._restore_schema(restorable),
+                errors={"base": "restore_mismatch"},
+            )
+        device_id = (
+            saved_data.get(CONF_DEVICE_ID)
+            or snapshot.get("unique_id")
+            or uuid.uuid4().hex
+        )
+        await self.async_set_unique_id(device_id)
+        self._abort_if_unique_id_configured()
+        name = (
+            saved_data.get(CONF_NAME)
+            or snapshot.get("title")
+            or DEFAULT_NAME
+        )
+        data = {
+            **saved_data,
+            CONF_HOST: host,
+            CONF_PORT: port,
+            CONF_NAME: name,
+            CONF_DEVICE_ID: device_id,
+            CONF_CHANNEL_COUNT: channel_count,
+            CONF_DEVICE_TYPE: device_type,
+        }
+        _finish_host_reservation(self.hass, reservation_token, success=True)
+        return self.async_create_entry(
+            title=snapshot.get("title") or name,
+            data=data,
+            options=dict(snapshot.get("options") or {}),
+        )
+
+    async def async_step_clear_backup(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Delete the saved backup; works with no entry configured."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="clear_backup",
+                data_schema=vol.Schema({}),
+                errors={},
+            )
+        await async_clear_snapshots(self.hass)
+        return self.async_abort(reason="backup_cleared")
 
     async def _async_step_user_locked(
         self, user_input: dict[str, Any] | None = None
@@ -485,6 +684,28 @@ class EyedroOptionsFlow(OptionsFlow):
     """
 
     async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is None:
+            return self.async_show_menu(
+                step_id="init",
+                menu_options=["settings", "clear_backup"],
+            )
+        return await self.async_step_settings(user_input)
+
+    async def async_step_clear_backup(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Delete the saved settings backup for good."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="clear_backup",
+                data_schema=vol.Schema({}),
+            )
+        await async_clear_snapshots(self.hass)
+        return self.async_abort(reason="backup_cleared")
+
+    async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         entry = self.config_entry

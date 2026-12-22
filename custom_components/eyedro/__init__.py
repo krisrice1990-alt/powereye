@@ -9,13 +9,19 @@ from __future__ import annotations
 
 import logging
 
+import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import EyedroClient, EyedroInvalidHostError
+from .backup import (
+    async_clear_snapshots,
+    async_restore_entity_customizations,
+    async_snapshot_entry,
+)
 from .const import (
     CONF_CHANNEL_COUNT,
     DEFAULT_SCAN_INTERVAL,
@@ -48,6 +54,7 @@ from .const import (
     OPT_WINTER_PEAK_PRICE,
     OPT_WINTER_START_MONTH,
     REQUEST_TIMEOUT,
+    SERVICE_CLEAR_SETTINGS_BACKUP,
     device_type_from_data,
 )
 from .coordinator import EyedroCoordinator
@@ -59,8 +66,35 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
 
 
+def _async_register_services(hass: HomeAssistant) -> None:
+    """Register eyedro.clear_settings_backup (idempotent).
+
+    Registered at component setup and on entry setup, and never
+    removed on unload, so the backup can still be cleared after the
+    entry is deleted. After an HA restart with no entry left the
+    service is gone until an entry is set up again; the config flow
+    offers the same clear option in that state.
+    """
+    services = getattr(hass, "services", None)
+    if services is None or services.has_service(
+        DOMAIN, SERVICE_CLEAR_SETTINGS_BACKUP
+    ):
+        return
+
+    async def _clear_settings_backup(call: ServiceCall) -> None:
+        await async_clear_snapshots(hass)
+
+    services.async_register(
+        DOMAIN,
+        SERVICE_CLEAR_SETTINGS_BACKUP,
+        _clear_settings_backup,
+        schema=vol.Schema({}),
+    )
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Register the bundled dashboard card once, at startup."""
+    _async_register_services(hass)
     await async_register_card(hass)
     return True
 
@@ -83,8 +117,54 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+def _async_snapshot_on_registry_change(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> None:
+    """Re-snapshot when this entry's entities are renamed/moved.
+
+    Without this, a rename followed by a crash (no clean unload)
+    would be missing from the backup. Guarded: test fakes and any
+    HA without a bus simply skip it.
+    """
+    bus = getattr(hass, "bus", None)
+    if bus is None:
+        return
+
+    def _on_registry_event(event) -> None:
+        data = getattr(event, "data", {}) or {}
+        if data.get("action") not in ("create", "update", "remove"):
+            return
+        try:
+            from homeassistant.helpers import entity_registry as er
+
+            registry = er.async_get(hass)
+            reg_entry = (getattr(registry, "entities", {}) or {}).get(
+                data.get("entity_id")
+            )
+            if (
+                reg_entry is not None
+                and getattr(reg_entry, "config_entry_id", None)
+                == entry.entry_id
+            ):
+                hass.async_create_task(async_snapshot_entry(hass, entry))
+        except Exception:
+            _LOGGER.debug("Registry-change snapshot check failed", exc_info=True)
+
+    try:
+        entry.async_on_unload(
+            bus.async_listen("entity_registry_updated", _on_registry_event)
+        )
+    except Exception:
+        _LOGGER.debug("Could not watch entity registry", exc_info=True)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Eyedro from a config entry."""
+    # Snapshot before anything can fail: an entry whose device is
+    # offline at startup (setup retrying) and then deleted must
+    # still restore. Failure-proof; never breaks setup.
+    _async_register_services(hass)
+    await async_snapshot_entry(hass, entry)
     # Entries from before v0.4.0 have no device_type and are all
     # electricity monitors; device_type_from_data defaults them.
     device_type = device_type_from_data(entry.data)
@@ -185,17 +265,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _async_snapshot_on_registry_change(hass, entry)
+    # Delete + re-add restore: fill in saved entity customizations
+    # (only where unset), then snapshot current settings so removal
+    # keeps them. Both are failure-proof; they never break setup.
+    await async_restore_entity_customizations(hass, entry)
+    await async_snapshot_entry(hass, entry)
     return True
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload the entry when options change."""
+    """Reload the entry when options/data change."""
+    # Snapshot the new settings before the reload unloads.
+    await async_snapshot_entry(hass, entry)
     await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     _LOGGER.debug("Unloading Eyedro %s", entry.title)
+    # Capture latest settings/customizations; deletion unloads
+    # first, so this is what a later re-add restores from. The
+    # clear-settings-backup service stays registered on purpose.
+    await async_snapshot_entry(hass, entry)
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id, None)

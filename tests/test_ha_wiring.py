@@ -51,8 +51,16 @@ class _ConfigFlow:
             if entry.unique_id == self.unique_id:
                 raise _AbortFlow("already_configured")
 
-    def async_create_entry(self, *, title, data):
-        return {"type": "create_entry", "title": title, "data": data}
+    def async_create_entry(self, *, title, data, options=None):
+        return {
+            "type": "create_entry",
+            "title": title,
+            "data": data,
+            "options": options or {},
+        }
+
+    def async_show_menu(self, *, step_id, menu_options):
+        return {"type": "menu", "step_id": step_id, "menu_options": menu_options}
 
     def async_abort(self, *, reason):
         return {"type": "abort", "reason": reason}
@@ -66,12 +74,19 @@ class _ConfigFlow:
 
 class _OptionsFlow:
     config_entry = None
+    hass = None
 
     def async_create_entry(self, *, data):
         return {"type": "create_entry", "data": data}
 
     def async_show_form(self, *, step_id, data_schema):
         return {"type": "form", "step_id": step_id}
+
+    def async_show_menu(self, *, step_id, menu_options):
+        return {"type": "menu", "step_id": step_id, "menu_options": menu_options}
+
+    def async_abort(self, *, reason):
+        return {"type": "abort", "reason": reason}
 
 
 class _UpdateFailed(Exception):
@@ -178,6 +193,7 @@ def _install_stubs():
     _module(
         "homeassistant.core",
         HomeAssistant=object,
+        ServiceCall=object,
         callback=lambda func: func,
     )
     _module("homeassistant.components")
@@ -254,6 +270,26 @@ def _install_stubs():
         AddEntitiesCallback=object,
     )
 
+    class _Store:
+        def __init__(self, hass, version, key):
+            self._data = None
+
+        async def async_load(self):
+            return self._data
+
+        async def async_save(self, data):
+            self._data = data
+
+        async def async_remove(self):
+            self._data = None
+
+    _module("homeassistant.helpers.storage", Store=_Store)
+    _module(
+        "homeassistant.helpers.entity_registry",
+        async_get=lambda hass: types.SimpleNamespace(entities={}),
+        RegistryEntryDisabler=None,
+    )
+
 
 def _load_package():
     _install_stubs()
@@ -276,6 +312,7 @@ def _load_package():
         "alerts",
         "coordinator",
         "binary_sensor",
+        "backup",
         "config_flow",
         "sensor",
     ):
@@ -304,6 +341,7 @@ coordinator_module = MODULES["coordinator"]
 integration = MODULES["integration"]
 sensor = MODULES["sensor"]
 binary_sensor = MODULES["binary_sensor"]
+backup = MODULES["backup"]
 
 
 @dataclasses.dataclass
@@ -403,7 +441,117 @@ def make_flow(hass, entry=None):
     return flow
 
 
+class _FakeBackupStore:
+    def __init__(self, backing=None):
+        self.backing = backing if backing is not None else {}
+
+    async def async_load(self):
+        import copy
+
+        return copy.deepcopy(self.backing.get("data"))
+
+    async def async_save(self, data):
+        import copy
+
+        self.backing["data"] = copy.deepcopy(data)
+
+    async def async_remove(self):
+        self.backing.pop("data", None)
+
+
+def _seed_backup(hass, backing=None, channels=1):
+    hass.data[backup._HASS_DATA_KEY] = _FakeBackupStore(backing)
+    snapshot = backup.make_snapshot(
+        data={
+            "host": "192.0.2.10",
+            "port": 80,
+            "name": "Grid",
+            "device_id": "saved-id",
+            "channel_count": channels,
+            "device_type": "electricity",
+        },
+        options={"scan_interval": 30, "channel_1_name": "Kitchen"},
+        title="Grid",
+        unique_id="saved-id",
+    )
+    asyncio.run(backup.async_save_snapshot(hass, snapshot))
+    return "device:saved-id"
+
+
 class TestHaWiring(unittest.TestCase):
+    def test_saved_setup_menu_and_restore(self):
+        hass = FakeHass()
+        key = _seed_backup(hass)
+        menu = asyncio.run(make_flow(hass).async_step_user(None))
+        self.assertEqual(menu["type"], "menu")
+        self.assertEqual(
+            menu["menu_options"], ["restore", "new_device", "clear_backup"]
+        )
+        result = asyncio.run(
+            make_flow(hass).async_step_restore({"saved_setup": key})
+        )
+        self.assertEqual(result["type"], "create_entry")
+        self.assertEqual(result["title"], "Grid")
+        self.assertEqual(result["data"]["device_id"], "saved-id")
+        self.assertEqual(result["data"]["host"], "192.0.2.10")
+        self.assertEqual(result["options"]["scan_interval"], 30)
+        self.assertEqual(result["options"]["channel_1_name"], "Kitchen")
+
+    def test_restore_channel_mismatch_not_applied(self):
+        # Saved setup had 2 channels; unit answering now has 1, so it
+        # may be a different unit at a reused address.
+        hass = FakeHass()
+        key = _seed_backup(hass, channels=2)
+        result = asyncio.run(
+            make_flow(hass).async_step_restore({"saved_setup": key})
+        )
+        self.assertEqual(result["type"], "form")
+        self.assertEqual(result["errors"], {"base": "restore_mismatch"})
+
+    def test_fresh_setup_does_not_inherit_backup(self):
+        hass = FakeHass()
+        _seed_backup(hass)
+        result = asyncio.run(
+            make_flow(hass).async_step_user(
+                {"host": "192.0.2.10", "port": 80, "name": "New unit"}
+            )
+        )
+        self.assertEqual(result["type"], "create_entry")
+        self.assertNotEqual(result["data"]["device_id"], "saved-id")
+        self.assertEqual(result["options"], {})
+
+    def test_clear_backup_from_config_flow_no_entries(self):
+        backing = {}
+        hass = FakeHass()
+        _seed_backup(hass, backing)
+        # Simulated restart: fresh hass, no entries, same storage.
+        hass2 = FakeHass()
+        hass2.data[backup._HASS_DATA_KEY] = _FakeBackupStore(backing)
+        result = asyncio.run(
+            make_flow(hass2).async_step_clear_backup({})
+        )
+        self.assertEqual(result, {"type": "abort", "reason": "backup_cleared"})
+        self.assertEqual(
+            asyncio.run(backup.async_load_snapshots(hass2)), {}
+        )
+
+    def test_options_menu_and_clear_backup(self):
+        hass = FakeHass()
+        _seed_backup(hass)
+        entry = FakeEntry(
+            data={"host": "192.0.2.10", "port": 80, "device_id": "saved-id"},
+            unique_id="saved-id",
+            version=2,
+        )
+        flow = config_flow.EyedroOptionsFlow()
+        flow.hass = hass
+        flow.config_entry = entry
+        menu = asyncio.run(flow.async_step_init(None))
+        self.assertEqual(menu["menu_options"], ["settings", "clear_backup"])
+        result = asyncio.run(flow.async_step_clear_backup({}))
+        self.assertEqual(result, {"type": "abort", "reason": "backup_cleared"})
+        self.assertEqual(asyncio.run(backup.async_load_snapshots(hass)), {})
+
     def test_migration_preserves_identity(self):
         entry = FakeEntry(
             data={"host": "EYEDRO.Local.", "port": 80, "name": "Grid"},

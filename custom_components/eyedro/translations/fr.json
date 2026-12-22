@@ -2,13 +2,16 @@
   "config": {
     "abort": {
       "already_configured": "Cet hôte Eyedro est déjà configuré. Le même appareil ne peut pas être ajouté à nouveau sur un autre port ni par nom d'hôte/IP.",
-      "reconfigure_successful": "Reconfiguration réussie."
+      "reconfigure_successful": "Reconfiguration réussie.",
+      "backup_cleared": "Sauvegarde des réglages supprimée. Supprimer puis réajouter PowerEye repartira de zéro."
     },
     "error": {
       "cannot_connect": "Impossible de joindre l'appareil. Vérifiez l'adresse IP, qu'il est alimenté et sur le même réseau, ainsi que le port (80 pour les modèles récents, 8080 pour Gen5 / EYEFI-2).",
       "invalid_response": "Quelque chose a répondu à cette adresse, mais ce n'étaient pas des données /getdata Eyedro pour le type d'appareil choisi. Vérifiez l'IP, le port et le type d'appareil.",
       "invalid_host": "Saisissez uniquement le nom d'hôte ou l'adresse IP du moniteur, sans http://, chemin ni port. Indiquez le port dans le champ du port.",
-      "invalid_device_type": "Choisissez un type d'appareil : moniteur d'électricité, moniteur de température ou débitmètre."
+      "invalid_device_type": "Choisissez un type d'appareil : moniteur d'électricité, moniteur de température ou débitmètre.",
+      "restore_mismatch": "L'appareil à cette adresse a répondu avec un nombre de canaux différent de la configuration enregistrée : il s'agit peut-être d'un autre appareil. Les réglages enregistrés n'ont pas été appliqués. Vérifiez l'adresse ou configurez-le comme nouvel appareil.",
+      "restore_not_found": "Cette configuration enregistrée n'est plus disponible. Choisissez-en une autre ou configurez un nouvel appareil."
     },
     "step": {
       "reconfigure": {
@@ -29,6 +32,27 @@
         },
         "description": "Choisissez d'abord le type d'appareil : moniteur d'électricité, moniteur de température ou débitmètre. Les moniteurs de température et les débitmètres répondent avec le même format de données, c'est donc ce choix qui permet à PowerEye de les distinguer. Saisissez ensuite le nom d'hôte ou l'adresse IP du moniteur sur votre réseau local, sans http://, chemin ni port. Laissez le port vide pour essayer automatiquement le 80, puis le 8080. Les appareils Gen5 / EYEFI-2 utilisent généralement le 8080 et doivent se connecter une fois à MyEyedro avant que l'API locale fonctionne.",
         "title": "Ajouter PowerEye"
+      },
+      "saved": {
+        "title": "Configuration PowerEye enregistrée trouvée",
+        "description": "PowerEye a enregistré les réglages d'une configuration précédente. Restaurez-les pour ne pas tout retaper, configurez plutôt un nouvel appareil, ou supprimez la sauvegarde enregistrée.",
+        "menu_options": {
+          "restore": "Restaurer les réglages enregistrés",
+          "new_device": "Configurer un nouvel appareil",
+          "clear_backup": "Supprimer la sauvegarde enregistrée"
+        }
+      },
+      "restore": {
+        "title": "Restaurer les réglages enregistrés",
+        "description": "Choisissez la configuration enregistrée à restaurer. Ne restaurez que sur le même appareil physique : son nom, ses options, son tarif, ses noms de canaux et ses entités/zones renommées reviendront. PowerEye vérifie que l'appareil répond comme le type enregistré avec le nombre de canaux enregistré avant d'appliquer quoi que ce soit. Laissez l'hôte vide pour utiliser l'adresse enregistrée, ou saisissez la nouvelle adresse si elle a changé.",
+        "data": {
+          "saved_setup": "Configuration enregistrée",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+        }
+      },
+      "clear_backup": {
+        "title": "Supprimer la sauvegarde enregistrée ?",
+        "description": "Ceci supprime définitivement la sauvegarde des réglages PowerEye. Si vous supprimez puis réajoutez l'intégration, vous devrez tout retaper. Votre configuration actuelle n'est pas modifiée."
       }
     }
   },
@@ -67,8 +91,19 @@
           "flow_unit": "Débit : unité de volume"
         },
         "description": "Intervalle d'interrogation : 10 secondes par défaut, une requête par interrogation. Moniteurs d'électricité : configurez ici votre tarif comme le profil de facture cloud MyEyedro — prix fixe, heures pleines/creuses ou par tranches — avec les prix de votre facture d'électricité, plus des frais journaliers fixes optionnels, le jour de début du cycle de facturation, un pourcentage de taxes/frais (les prix saisis sont supposés hors taxes) et des prix saisonniers été/hiver optionnels tirés de votre facture ou du site de votre fournisseur ; le coût est calculé localement et ajoute des capteurs Coût par heure / aujourd'hui / ce mois et Tarif actuel. Ou laissez les prix à 0 et utilisez le coût du tableau de bord Énergie de Home Assistant : à vous de choisir. Le seuil ajoute un capteur binaire Puissance élevée et déclenche des événements eyedro_high_power pour les automatisations. Débitmètres : saisissez les impulsions par unité indiquées sur la plaque du compteur (par exemple 1000 impulsions par litre) et choisissez l'unité pour ajouter des capteurs Volume et Débit ; laissez 0 pour le comptage d'impulsions uniquement. Les noms de canal renomment les entités de ce canal.",
-        "title": "Options PowerEye"
+        "title": "Options PowerEye",
+        "menu_options": {
+          "settings": "Réglages",
+          "clear_backup": "Supprimer la sauvegarde des réglages"
+        }
+      },
+      "clear_backup": {
+        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
+        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
       }
+    },
+    "abort": {
+      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
     }
   },
   "selector": {
@@ -92,6 +127,12 @@
         "gallon": "Gallon",
         "cubic_foot": "Pied cube"
       }
+    }
+  },
+  "services": {
+    "clear_settings_backup": {
+      "name": "Supprimer la sauvegarde des réglages",
+      "description": "Supprime la sauvegarde des réglages PowerEye, afin que supprimer puis réajouter l'intégration reparte de zéro au lieu de restaurer les réglages, options et noms/zones d'entités enregistrés."
     }
   }
 }

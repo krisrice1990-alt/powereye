@@ -21,6 +21,23 @@ Dutch, Polish, Japanese, and Simplified Chinese. Entity names are
 still English — channel names in the options rename a channel's
 entities to whatever you like.
 
+## Settings backup — delete and re-add
+
+PowerEye saves your settings automatically (host, name, options,
+rate plan, channel names, and renamed entities/areas) in Home
+Assistant's own storage. If you delete the integration and add it
+again, setup offers to restore the saved settings instead of making
+you type everything again. Restoring checks the device answers as
+the saved type with the saved channel count first, and a fresh setup
+never silently inherits a backup — only restore onto the same
+physical unit.
+
+Want it gone for good? Delete the saved backup from the setup menu,
+from the integration options, or with the
+`eyedro.clear_settings_backup` service. Clearing while the
+integration is still set up stops the backup until you change a
+setting; after that, saving resumes.
+
 ## Supported models
 
 Built for the Wi-Fi/Ethernet monitors that expose the local

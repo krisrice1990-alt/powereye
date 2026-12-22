@@ -4,7 +4,11 @@ DOMAIN = "eyedro"
 
 # Keep in step with manifest.json "version"; used to cache-bust the
 # bundled dashboard card script after upgrades.
-VERSION = "0.4.0"
+VERSION = "0.4.2"
+
+# Service (registered under the manifest domain "eyedro") that deletes
+# the saved settings backup. See backup.py.
+SERVICE_CLEAR_SETTINGS_BACKUP = "clear_settings_backup"
 
 CONF_HOST = "host"
 CONF_PORT = "port"

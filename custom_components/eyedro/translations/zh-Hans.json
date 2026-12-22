@@ -2,13 +2,16 @@
   "config": {
     "abort": {
       "already_configured": "此 Eyedro 主机已配置。同一设备不能通过其他端口或主机名/IP 再次添加。",
-      "reconfigure_successful": "重新配置成功。"
+      "reconfigure_successful": "重新配置成功。",
+      "backup_cleared": "已删除保存的设置备份。删除并重新添加 PowerEye 现在将从头开始。"
     },
     "error": {
       "cannot_connect": "无法连接设备。请检查 IP 地址、设备是否已通电并位于同一网络，以及端口（较新型号为 80，Gen5 / EYEFI-2 为 8080）。",
       "invalid_response": "该地址有响应，但不是所选设备类型的 Eyedro /getdata 数据。请检查 IP、端口和设备类型。",
       "invalid_host": "仅输入监测器的主机名或 IP 地址，不要包含 http://、路径或端口。端口请填入端口字段。",
-      "invalid_device_type": "请选择设备类型：电力监测器、温度监测器或流量计。"
+      "invalid_device_type": "请选择设备类型：电力监测器、温度监测器或流量计。",
+      "restore_mismatch": "该地址的设备返回的通道数与保存的设置不同，可能是另一台设备。未应用保存的设置。请检查地址，或将其设置为新设备。",
+      "restore_not_found": "该保存的设置已不可用。请选择其他设置，或设置新设备。"
     },
     "step": {
       "reconfigure": {
@@ -29,6 +32,27 @@
         },
         "description": "先选择设备类型：电力监测器、温度监测器或流量计。温度监测器和流量计以相同的数据格式响应，因此 PowerEye 靠这一选择来区分它们。然后输入本地网络中监测器的主机名或 IP 地址，不要包含 http://、路径或端口。端口留空将自动尝试 80，然后 8080。Gen5 / EYEFI-2 设备通常使用 8080，并且必须先连接一次 MyEyedro，本地 API 才能工作。",
         "title": "添加 PowerEye"
+      },
+      "saved": {
+        "title": "找到保存的 PowerEye 设置",
+        "description": "PowerEye 保存了之前设置的选项。恢复它们可免去重新输入全部内容，也可以改为设置新设备，或删除保存的备份。",
+        "menu_options": {
+          "restore": "恢复保存的设置",
+          "new_device": "设置新设备",
+          "clear_backup": "删除保存的备份"
+        }
+      },
+      "restore": {
+        "title": "恢复保存的设置",
+        "description": "选择要恢复的保存设置。只能恢复到它来自的同一台物理设备：其名称、选项、电价方案、通道名称以及重命名的实体/区域都会回来。PowerEye 会在应用任何内容之前检查设备是否以保存的类型和通道数响应。将主机留空可使用保存的地址，如果地址已更改，请输入新地址。",
+        "data": {
+          "saved_setup": "保存的设置",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+        }
+      },
+      "clear_backup": {
+        "title": "删除保存的备份？",
+        "description": "这将永久删除保存的 PowerEye 设置备份。如果以后删除并重新添加该集成，您将需要重新输入全部内容。您当前的设置不会改变。"
       }
     }
   },
@@ -67,8 +91,19 @@
           "flow_unit": "流量：体积单位"
         },
         "description": "轮询间隔：默认 10 秒，每次轮询一个请求。电力监测器：在此处像 MyEyedro 云端账单资料一样设置电价方案——固定价格、分时高峰/低谷或阶梯——使用电费账单上的价格，还可设置可选的固定每日费用、账单周期开始日、税费百分比（输入的价格视为不含税），以及从账单或电力公司网站输入的可选夏季/冬季季节价格；费用在本地计算，并添加每小时 / 今日 / 本月费用和当前电价传感器。或者将价格留为 0，改用 Home Assistant 能源仪表板的费用——由你选择。阈值会添加高功率二进制传感器，并触发 eyedro_high_power 事件供自动化使用。流量计：输入流量计铭牌上的每单位脉冲数（例如每升 1000 个脉冲）并选择单位，以添加体积和流量传感器；留为 0 则仅脉冲计数。通道名称会重命名该通道的实体。",
-        "title": "PowerEye 选项"
+        "title": "PowerEye 选项",
+        "menu_options": {
+          "settings": "设置",
+          "clear_backup": "删除保存的设置备份"
+        }
+      },
+      "clear_backup": {
+        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
+        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
       }
+    },
+    "abort": {
+      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
     }
   },
   "selector": {
@@ -92,6 +127,12 @@
         "gallon": "加仑",
         "cubic_foot": "立方英尺"
       }
+    }
+  },
+  "services": {
+    "clear_settings_backup": {
+      "name": "删除保存的设置备份",
+      "description": "删除保存的 PowerEye 设置备份，使删除并重新添加集成时从头开始，而不是恢复保存的设置、选项和实体名称/区域。"
     }
   }
 }

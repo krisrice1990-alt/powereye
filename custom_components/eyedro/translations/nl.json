@@ -2,13 +2,16 @@
   "config": {
     "abort": {
       "already_configured": "Deze Eyedro-host is al geconfigureerd. Hetzelfde apparaat kan niet opnieuw worden toegevoegd via een andere poort of hostnaam/IP.",
-      "reconfigure_successful": "Opnieuw configureren geslaagd."
+      "reconfigure_successful": "Opnieuw configureren geslaagd.",
+      "backup_cleared": "Opgeslagen instellingenback-up verwijderd. PowerEye verwijderen en opnieuw toevoegen start nu vers."
     },
     "error": {
       "cannot_connect": "Het apparaat kon niet worden bereikt. Controleer het IP-adres, of het is ingeschakeld en op hetzelfde netwerk zit, en de poort (80 voor nieuwere modellen, 8080 voor Gen5 / EYEFI-2).",
       "invalid_response": "Er antwoordde iets op dat adres, maar het waren geen Eyedro-/getdata-gegevens voor het gekozen apparaattype. Controleer het IP, de poort en het apparaattype.",
       "invalid_host": "Voer alleen de hostnaam of het IP-adres van de monitor in, zonder http://, pad of poort. Zet de poort in het poortveld.",
-      "invalid_device_type": "Kies een apparaattype: elektriciteitsmonitor, temperatuurmonitor of doorstroommeter."
+      "invalid_device_type": "Kies een apparaattype: elektriciteitsmonitor, temperatuurmonitor of doorstroommeter.",
+      "restore_mismatch": "Het apparaat op dat adres antwoordde met een ander aantal kanalen dan de opgeslagen configuratie, dus het kan een andere unit zijn. Opgeslagen instellingen zijn niet toegepast. Controleer het adres of stel het in als nieuw apparaat.",
+      "restore_not_found": "Die opgeslagen configuratie is niet meer beschikbaar. Kies een andere of stel een nieuw apparaat in."
     },
     "step": {
       "reconfigure": {
@@ -29,6 +32,27 @@
         },
         "description": "Kies eerst het apparaattype: elektriciteitsmonitor, temperatuurmonitor of doorstroommeter. Temperatuurmonitors en doorstroommeters antwoorden met dezelfde datavorm, dus aan deze keuze herkent PowerEye welke het is. Voer daarna de hostnaam of het IP-adres van de monitor in je lokale netwerk in, zonder http://, pad of poort. Laat de poort leeg om automatisch 80 en daarna 8080 te proberen. Gen5-/EYEFI-2-apparaten gebruiken meestal 8080 en moeten één keer verbinding maken met MyEyedro voordat de lokale API werkt.",
         "title": "PowerEye toevoegen"
+      },
+      "saved": {
+        "title": "Opgeslagen PowerEye-configuratie gevonden",
+        "description": "PowerEye heeft de instellingen van een eerdere configuratie opgeslagen. Herstel ze zodat u niet alles opnieuw hoeft te typen, stel in plaats daarvan een nieuw apparaat in, of verwijder de opgeslagen back-up.",
+        "menu_options": {
+          "restore": "Opgeslagen instellingen herstellen",
+          "new_device": "Nieuw apparaat instellen",
+          "clear_backup": "Opgeslagen back-up verwijderen"
+        }
+      },
+      "restore": {
+        "title": "Opgeslagen instellingen herstellen",
+        "description": "Kies de opgeslagen configuratie om te herstellen. Herstel alleen op dezelfde fysieke unit: naam, opties, tariefplan, kanaalnamen en hernoemde entiteiten/gebieden komen terug. PowerEye controleert of het apparaat antwoordt als het opgeslagen type met het opgeslagen aantal kanalen voordat iets wordt toegepast. Laat de host leeg om het opgeslagen adres te gebruiken, of voer het nieuwe adres in als het is gewijzigd.",
+        "data": {
+          "saved_setup": "Opgeslagen configuratie",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+        }
+      },
+      "clear_backup": {
+        "title": "Opgeslagen back-up verwijderen?",
+        "description": "Dit verwijdert de opgeslagen PowerEye-instellingenback-up definitief. Als u de integratie later verwijdert en opnieuw toevoegt, moet u alles opnieuw typen. Uw huidige configuratie wordt niet gewijzigd."
       }
     }
   },
@@ -67,8 +91,19 @@
           "flow_unit": "Doorstroming: volume-eenheid"
         },
         "description": "Poll-interval: standaard 10 seconden, één verzoek per poll. Elektriciteitsmonitors: stel hier je tarief in zoals het MyEyedro-cloudrekeningprofiel — vaste prijs, tijdgebonden piek/dal of getrapt — met de prijzen van je elektriciteitsrekening, plus optionele vaste dagelijkse kosten, startdag van de factureringscyclus, percentage belastingen/heffingen (ingevoerde prijzen zijn exclusief belasting) en optionele zomer-/winterprijzen van je rekening of de website van je leverancier; kosten worden lokaal berekend en voegen sensoren toe voor Kosten per uur / vandaag / deze maand en Huidig tarief. Of laat prijzen op 0 en gebruik de kosten van het Energie-dashboard van Home Assistant — jouw keuze. De drempel voegt een binaire sensor Hoog vermogen toe en vuurt eyedro_high_power-events af voor automatiseringen. Doorstroommeters: voer de pulsen per eenheid van het typeplaatje van de meter in (bijvoorbeeld 1000 pulsen per liter) en kies de eenheid om Volume- en Doorstromingssensoren toe te voegen; laat 0 voor alleen pulsentelling. Kanaalnamen hernoemen de entiteiten van dat kanaal.",
-        "title": "PowerEye-opties"
+        "title": "PowerEye-opties",
+        "menu_options": {
+          "settings": "Instellingen",
+          "clear_backup": "Opgeslagen instellingenback-up verwijderen"
+        }
+      },
+      "clear_backup": {
+        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
+        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
       }
+    },
+    "abort": {
+      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
     }
   },
   "selector": {
@@ -92,6 +127,12 @@
         "gallon": "Gallon",
         "cubic_foot": "Kubieke voet"
       }
+    }
+  },
+  "services": {
+    "clear_settings_backup": {
+      "name": "Opgeslagen instellingenback-up verwijderen",
+      "description": "Verwijdert de opgeslagen PowerEye-instellingenback-up, zodat de integratie verwijderen en opnieuw toevoegen vers start in plaats van opgeslagen instellingen, opties en entiteitsnamen/gebieden te herstellen."
     }
   }
 }

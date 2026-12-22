@@ -2,13 +2,16 @@
   "config": {
     "abort": {
       "already_configured": "Dieser Eyedro-Host ist bereits konfiguriert. Dasselbe Gerät kann nicht erneut über einen anderen Port oder per Hostname/IP hinzugefügt werden.",
-      "reconfigure_successful": "Neukonfiguration erfolgreich."
+      "reconfigure_successful": "Neukonfiguration erfolgreich.",
+      "backup_cleared": "Gesicherte Einstellungen gelöscht. PowerEye startet nach Entfernen und erneutem Hinzufügen frisch."
     },
     "error": {
       "cannot_connect": "Das Gerät konnte nicht erreicht werden. Prüfen Sie die IP-Adresse, ob es mit Strom versorgt und im selben Netzwerk ist, sowie den Port (80 bei neueren Modellen, 8080 bei Gen5 / EYEFI-2).",
       "invalid_response": "Etwas hat unter dieser Adresse geantwortet, aber es waren keine Eyedro-/getdata-Daten für den gewählten Gerätetyp. Prüfen Sie IP, Port und Gerätetyp.",
       "invalid_host": "Geben Sie nur den Hostnamen oder die IP-Adresse des Monitors ein, ohne http://, Pfad oder Port. Tragen Sie den Port in das Portfeld ein.",
-      "invalid_device_type": "Wählen Sie einen Gerätetyp: Strommonitor, Temperaturmonitor oder Durchflussmesser."
+      "invalid_device_type": "Wählen Sie einen Gerätetyp: Strommonitor, Temperaturmonitor oder Durchflussmesser.",
+      "restore_mismatch": "Das Gerät unter dieser Adresse antwortete mit einer anderen Kanalzahl als die gespeicherte Einrichtung, es könnte also ein anderes Gerät sein. Gespeicherte Einstellungen wurden nicht angewendet. Prüfen Sie die Adresse oder richten Sie es als neues Gerät ein.",
+      "restore_not_found": "Diese gespeicherte Einrichtung ist nicht mehr verfügbar. Wählen Sie eine andere oder richten Sie ein neues Gerät ein."
     },
     "step": {
       "reconfigure": {
@@ -29,6 +32,27 @@
         },
         "description": "Wählen Sie zuerst den Gerätetyp: Strommonitor, Temperaturmonitor oder Durchflussmesser. Temperaturmonitore und Durchflussmesser antworten mit demselben Datenformat, daher erkennt PowerEye an dieser Auswahl, um welches Gerät es sich handelt. Geben Sie dann den Hostnamen oder die IP-Adresse des Monitors in Ihrem lokalen Netzwerk ein, ohne http://, Pfad oder Port. Lassen Sie den Port leer, um automatisch 80 und dann 8080 zu versuchen. Gen5-/EYEFI-2-Geräte verwenden typischerweise 8080 und müssen sich einmal mit MyEyedro verbinden, bevor die lokale API funktioniert.",
         "title": "PowerEye hinzufügen"
+      },
+      "saved": {
+        "title": "Gespeicherte PowerEye-Einrichtung gefunden",
+        "description": "PowerEye hat die Einstellungen einer früheren Einrichtung gespeichert. Stellen Sie sie wieder her, damit Sie nicht alles erneut eingeben müssen, richten Sie stattdessen ein neues Gerät ein oder löschen Sie die gespeicherte Sicherung.",
+        "menu_options": {
+          "restore": "Gespeicherte Einstellungen wiederherstellen",
+          "new_device": "Neues Gerät einrichten",
+          "clear_backup": "Gespeicherte Sicherung löschen"
+        }
+      },
+      "restore": {
+        "title": "Gespeicherte Einstellungen wiederherstellen",
+        "description": "Wählen Sie die gespeicherte Einrichtung zur Wiederherstellung. Stellen Sie nur auf demselben physischen Gerät wieder her: Name, Optionen, Tarifplan, Kanalnamen und umbenannte Entitäten/Bereiche kommen zurück. PowerEye prüft vor dem Anwenden, ob das Gerät als gespeicherter Typ mit der gespeicherten Kanalzahl antwortet. Lassen Sie den Host leer für die gespeicherte Adresse oder geben Sie die neue Adresse ein, falls sie sich geändert hat.",
+        "data": {
+          "saved_setup": "Gespeicherte Einrichtung",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+        }
+      },
+      "clear_backup": {
+        "title": "Gespeicherte Sicherung löschen?",
+        "description": "Dies löscht die gesicherten PowerEye-Einstellungen endgültig. Wenn Sie die Integration später entfernen und erneut hinzufügen, müssen Sie alles erneut eingeben. Ihre aktuelle Einrichtung bleibt unverändert."
       }
     }
   },
@@ -67,8 +91,19 @@
           "flow_unit": "Durchfluss: Volumeneinheit"
         },
         "description": "Abfrageintervall: standardmäßig 10 Sekunden, eine Anfrage pro Abfrage. Strommonitore: Richten Sie hier Ihren Tarif wie im MyEyedro-Cloud-Rechnungsprofil ein — Festpreis, zeitabhängig Spitzen-/Niedrigpreis oder gestaffelt — mit den Preisen Ihrer Stromrechnung, plus optionaler fester Tagesgebühr, Starttag des Abrechnungszeitraums, Steuern/Gebühren-Prozentsatz (eingegebene Preise gelten als ohne Steuern) und optionalen Sommer-/Winter-Saisonpreisen von Ihrer Rechnung oder der Website Ihres Versorgers; die Kosten werden lokal berechnet und fügen Sensoren für Kosten pro Stunde / heute / diesen Monat und Aktueller Preis hinzu. Oder lassen Sie die Preise bei 0 und nutzen Sie stattdessen die Kosten im Energie-Dashboard von Home Assistant — Ihre Wahl. Die Schwelle fügt einen Binärsensor Hohe Leistung hinzu und löst eyedro_high_power-Ereignisse für Automatisierungen aus. Durchflussmesser: Geben Sie die Impulse pro Einheit vom Typenschild des Zählers ein (z. B. 1000 Impulse pro Liter) und wählen Sie die Einheit, um Volumen- und Durchflusssensoren hinzuzufügen; lassen Sie 0 für nur die Impulszählung. Kanalnamen benennen die Entitäten dieses Kanals um.",
-        "title": "PowerEye-Optionen"
+        "title": "PowerEye-Optionen",
+        "menu_options": {
+          "settings": "Einstellungen",
+          "clear_backup": "Gesicherte Einstellungen löschen"
+        }
+      },
+      "clear_backup": {
+        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
+        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
       }
+    },
+    "abort": {
+      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
     }
   },
   "selector": {
@@ -92,6 +127,12 @@
         "gallon": "Gallone",
         "cubic_foot": "Kubikfuß"
       }
+    }
+  },
+  "services": {
+    "clear_settings_backup": {
+      "name": "Gesicherte Einstellungen löschen",
+      "description": "Löscht die gesicherten PowerEye-Einstellungen, damit Entfernen und erneutes Hinzufügen der Integration frisch startet statt gespeicherte Einstellungen, Optionen und Entitätsnamen/Bereiche wiederherzustellen."
     }
   }
 }

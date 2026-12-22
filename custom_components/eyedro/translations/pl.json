@@ -2,13 +2,16 @@
   "config": {
     "abort": {
       "already_configured": "Ten host Eyedro jest już skonfigurowany. Tego samego urządzenia nie można dodać ponownie na innym porcie ani po nazwie hosta/IP.",
-      "reconfigure_successful": "Ponowna konfiguracja zakończona pomyślnie."
+      "reconfigure_successful": "Ponowna konfiguracja zakończona pomyślnie.",
+      "backup_cleared": "Zapisana kopia ustawień usunięta. Usunięcie i ponowne dodanie PowerEye zacznie teraz od zera."
     },
     "error": {
       "cannot_connect": "Nie udało się połączyć z urządzeniem. Sprawdź adres IP, czy urządzenie jest zasilane i w tej samej sieci, oraz port (80 dla nowszych modeli, 8080 dla Gen5 / EYEFI-2).",
       "invalid_response": "Coś odpowiedziało pod tym adresem, ale nie były to dane /getdata Eyedro dla wybranego typu urządzenia. Sprawdź IP, port i typ urządzenia.",
       "invalid_host": "Wprowadź tylko nazwę hosta lub adres IP monitora, bez http://, ścieżki i portu. Port wpisz w polu portu.",
-      "invalid_device_type": "Wybierz typ urządzenia: monitor energii elektrycznej, monitor temperatury lub przepływomierz."
+      "invalid_device_type": "Wybierz typ urządzenia: monitor energii elektrycznej, monitor temperatury lub przepływomierz.",
+      "restore_mismatch": "Urządzenie pod tym adresem odpowiedziało inną liczbą kanałów niż zapisana konfiguracja, więc może to być inna jednostka. Zapisane ustawienia nie zostały zastosowane. Sprawdź adres lub skonfiguruj jako nowe urządzenie.",
+      "restore_not_found": "Ta zapisana konfiguracja nie jest już dostępna. Wybierz inną lub skonfiguruj nowe urządzenie."
     },
     "step": {
       "reconfigure": {
@@ -29,6 +32,27 @@
         },
         "description": "Najpierw wybierz typ urządzenia: monitor energii elektrycznej, monitor temperatury lub przepływomierz. Monitory temperatury i przepływomierze odpowiadają tym samym formatem danych, więc ten wybór mówi PowerEye, które to urządzenie. Następnie wprowadź nazwę hosta lub adres IP monitora w sieci lokalnej, bez http://, ścieżki i portu. Zostaw port pusty, aby automatycznie spróbować 80, a potem 8080. Urządzenia Gen5 / EYEFI-2 zwykle używają 8080 i muszą raz połączyć się z MyEyedro, zanim lokalne API zadziała.",
         "title": "Dodaj PowerEye"
+      },
+      "saved": {
+        "title": "Znaleziono zapisaną konfigurację PowerEye",
+        "description": "PowerEye zapisał ustawienia z poprzedniej konfiguracji. Przywróć je, aby nie wpisywać wszystkiego od nowa, skonfiguruj zamiast tego nowe urządzenie albo usuń zapisaną kopię.",
+        "menu_options": {
+          "restore": "Przywróć zapisane ustawienia",
+          "new_device": "Skonfiguruj nowe urządzenie",
+          "clear_backup": "Usuń zapisaną kopię"
+        }
+      },
+      "restore": {
+        "title": "Przywróć zapisane ustawienia",
+        "description": "Wybierz zapisaną konfigurację do przywrócenia. Przywracaj tylko na tej samej fizycznej jednostce: wrócą jej nazwa, opcje, plan taryfowy, nazwy kanałów oraz zmienione nazwy encji/obszarów. PowerEye sprawdza, czy urządzenie odpowiada jako zapisany typ z zapisaną liczbą kanałów, zanim cokolwiek zastosuje. Pozostaw host pusty, aby użyć zapisanego adresu, lub wpisz nowy adres, jeśli się zmienił.",
+        "data": {
+          "saved_setup": "Zapisana konfiguracja",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+        }
+      },
+      "clear_backup": {
+        "title": "Usunąć zapisaną kopię?",
+        "description": "To trwale usuwa zapisaną kopię ustawień PowerEye. Jeśli później usuniesz i ponownie dodasz integrację, będziesz musiał wpisać wszystko od nowa. Twoja obecna konfiguracja się nie zmienia."
       }
     }
   },
@@ -67,8 +91,19 @@
           "flow_unit": "Przepływ: jednostka objętości"
         },
         "description": "Interwał odpytywania: domyślnie 10 sekund, jedno żądanie na odpytanie. Monitory energii elektrycznej: ustaw tu swoją taryfę jak profil rachunku w chmurze MyEyedro — cenę stałą, strefową szczyt/pozaszczyt lub progową — używając cen z rachunku za prąd, plus opcjonalną stałą opłatę dzienną, dzień rozpoczęcia cyklu rozliczeniowego, procent podatków/opłat (wprowadzone ceny bez podatków) oraz opcjonalne sezonowe ceny letnie/zimowe z rachunku lub strony dostawcy; koszt jest liczony lokalnie i dodaje czujniki Koszt na godzinę / dziś / w tym miesiącu oraz Aktualna stawka. Albo zostaw ceny na 0 i użyj kosztu z panelu Energia Home Assistant — twój wybór. Próg dodaje czujnik binarny Wysoka moc i wyzwala zdarzenia eyedro_high_power do automatyzacji. Przepływomierze: wprowadź impulsy na jednostkę z tabliczki znamionowej miernika (np. 1000 impulsów na litr) i wybierz jednostkę, aby dodać czujniki Objętość i Natężenie przepływu; zostaw 0 dla samego liczenia impulsów. Nazwy kanałów zmieniają nazwy encji tego kanału.",
-        "title": "Opcje PowerEye"
+        "title": "Opcje PowerEye",
+        "menu_options": {
+          "settings": "Ustawienia",
+          "clear_backup": "Usuń zapisaną kopię ustawień"
+        }
+      },
+      "clear_backup": {
+        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
+        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
       }
+    },
+    "abort": {
+      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
     }
   },
   "selector": {
@@ -92,6 +127,12 @@
         "gallon": "Galon",
         "cubic_foot": "Stopa sześcienna"
       }
+    }
+  },
+  "services": {
+    "clear_settings_backup": {
+      "name": "Usuń zapisaną kopię ustawień",
+      "description": "Usuwa zapisaną kopię ustawień PowerEye, aby usunięcie i ponowne dodanie integracji zaczynało od zera zamiast przywracać zapisane ustawienia, opcje oraz nazwy/obszary encji."
     }
   }
 }

@@ -2,13 +2,16 @@
   "config": {
     "abort": {
       "already_configured": "This Eyedro host is already configured. The same device cannot be added again on another port or by hostname/IP.",
-      "reconfigure_successful": "Reconfiguration successful."
+      "reconfigure_successful": "Reconfiguration successful.",
+      "backup_cleared": "Saved settings backup deleted. Deleting and re-adding PowerEye will now start fresh."
     },
     "error": {
       "cannot_connect": "Could not reach the device. Check the IP address, that it is powered and on the same network, and the port (80 for newer models, 8080 for Gen5 / EYEFI-2).",
       "invalid_response": "Something answered at that address, but it was not Eyedro /getdata data for the device type picked. Check the IP, port, and device type.",
       "invalid_host": "Enter only the monitor hostname or IP address, without http://, a path, or a port. Put the port in the port field.",
-      "invalid_device_type": "Pick a device type: electricity monitor, temperature monitor, or flow meter."
+      "invalid_device_type": "Pick a device type: electricity monitor, temperature monitor, or flow meter.",
+      "restore_mismatch": "The device at that address answered with a different channel count than the saved setup, so it may be a different unit. Saved settings were not applied. Check the address, or set it up as a new device.",
+      "restore_not_found": "That saved setup is no longer available. Pick another, or set up a new device."
     },
     "step": {
       "reconfigure": {
@@ -29,6 +32,27 @@
         },
         "description": "Pick the device type first: electricity monitor, temperature monitor, or flow meter. Temperature and flow meters answer with the same data shape, so this choice is how PowerEye knows which one it is. Then enter the monitor hostname or IP address on your local network, without http://, a path, or a port. Leave the port empty to try 80, then 8080 automatically. Gen5 / EYEFI-2 devices typically use 8080 and must connect to MyEyedro once before the local API works.",
         "title": "Add PowerEye"
+      },
+      "saved": {
+        "title": "Saved PowerEye setup found",
+        "description": "PowerEye saved the settings from a previous setup. Restore them so you do not have to type everything again, set up a new device instead, or delete the saved backup.",
+        "menu_options": {
+          "restore": "Restore saved settings",
+          "new_device": "Set up a new device",
+          "clear_backup": "Delete saved backup"
+        }
+      },
+      "restore": {
+        "title": "Restore saved settings",
+        "description": "Pick the saved setup to restore. Only restore onto the same physical unit it came from: its name, options, rate plan, channel names, and renamed entities/areas come back. PowerEye checks the device answers as the saved type with the saved channel count before applying anything. Leave the host blank to use the saved address, or enter the unit's new address if it changed.",
+        "data": {
+          "saved_setup": "Saved setup",
+          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+        }
+      },
+      "clear_backup": {
+        "title": "Delete saved backup?",
+        "description": "This permanently deletes the saved PowerEye settings backup. If you later delete and re-add the integration, you will have to type everything again. Your current setup is not changed."
       }
     }
   },
@@ -67,8 +91,19 @@
           "flow_unit": "Flow: volume unit"
         },
         "description": "Poll interval: default 10 seconds, one request per poll. Electricity monitors: set up your rate plan here like the MyEyedro cloud bill profile — flat price, time-of-use peak/off-peak, or tiered — using the rates on your electric bill, plus an optional fixed daily charge, billing cycle start day, taxes/fees percent (entered prices are assumed to exclude tax), and optional summer/winter seasonal prices entered from your bill or utility website; cost is calculated locally and adds Cost per hour / today / this month and Current rate sensors. Or leave prices at 0 and use Home Assistant's Energy dashboard cost instead — your choice. Threshold adds a High power binary sensor and fires eyedro_high_power events for automations. Flow meters: enter pulses per unit from the meter's spec plate (for example 1000 pulses per litre) and pick the unit to add Volume and Flow rate sensors; leave it 0 for pulse count only. Channel names rename that channel's entities.",
-        "title": "PowerEye options"
+        "title": "PowerEye options",
+        "menu_options": {
+          "settings": "Settings",
+          "clear_backup": "Delete saved settings backup"
+        }
+      },
+      "clear_backup": {
+        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
+        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
       }
+    },
+    "abort": {
+      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
     }
   },
   "selector": {
@@ -92,6 +127,12 @@
         "gallon": "Gallon",
         "cubic_foot": "Cubic foot"
       }
+    }
+  },
+  "services": {
+    "clear_settings_backup": {
+      "name": "Clear settings backup",
+      "description": "Delete the saved PowerEye settings backup, so deleting and re-adding the integration starts fresh instead of restoring saved settings, options, and entity names/areas."
     }
   }
 }
