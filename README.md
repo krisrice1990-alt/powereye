@@ -5,6 +5,7 @@
 <!-- ha-marketplace:exclude-start -->
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=krisrice1990-alt&repository=powereye&category=integration)
 [![Downloads](https://img.shields.io/github/downloads/krisrice1990-alt/powereye/total.svg)](https://github.com/krisrice1990-alt/powereye/releases)
+[![Support](https://img.shields.io/badge/support-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/ricearoni420)
 <!-- ha-marketplace:exclude-end -->
 
 A Home Assistant custom integration for Eyedro electricity, temperature,
@@ -478,7 +479,3 @@ button above is the way — it needs no restart and turns itself off.
   <https://eyedro.com/docs/flow-meter-product-guide/local-api/>
 - Community request this answers:
   <https://community.home-assistant.io/t/integration-request-eyedro-solar-ready-home-wifi-energy-monitor-eyefi-2/246656>
-
-## Support
-
-- Donate: [PayPal](https://paypal.me/ricearoni420)
