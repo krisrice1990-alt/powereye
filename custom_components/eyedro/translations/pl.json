@@ -16,9 +16,9 @@
     "step": {
       "reconfigure": {
         "data": {
-          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]",
-          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+          "device_type": "Typ urządzenia",
+          "host": "Host / adres IP",
+          "port": "Port (opcjonalnie)"
         },
         "description": "Zaktualizuj adres monitora, jeśli zmieniło się jego IP, lub popraw typ urządzenia. Encje, historia i sumy energii zostaną zachowane. Rezerwacja DHCP w routerze zapobiega zmianom adresu.",
         "title": "Skonfiguruj ponownie PowerEye"
@@ -47,7 +47,7 @@
         "description": "Wybierz zapisaną konfigurację do przywrócenia. Przywracaj tylko na tej samej fizycznej jednostce: wrócą jej nazwa, opcje, plan taryfowy, nazwy kanałów oraz zmienione nazwy encji/obszarów. PowerEye sprawdza, czy urządzenie odpowiada jako zapisany typ z zapisaną liczbą kanałów, zanim cokolwiek zastosuje. Pozostaw host pusty, aby użyć zapisanego adresu, lub wpisz nowy adres, jeśli się zmienił.",
         "data": {
           "saved_setup": "Zapisana konfiguracja",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+          "host": "Host / adres IP"
         }
       },
       "clear_backup": {
@@ -98,12 +98,12 @@
         }
       },
       "clear_backup": {
-        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
-        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
+        "title": "Usunąć zapisaną kopię?",
+        "description": "To trwale usuwa zapisaną kopię ustawień PowerEye. Jeśli później usuniesz i ponownie dodasz integrację, będziesz musiał wpisać wszystko od nowa. Twoja obecna konfiguracja się nie zmienia."
       }
     },
     "abort": {
-      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
+      "backup_cleared": "Zapisana kopia ustawień usunięta. Usunięcie i ponowne dodanie PowerEye zacznie teraz od zera."
     }
   },
   "selector": {

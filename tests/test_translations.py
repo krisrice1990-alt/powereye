@@ -1,8 +1,11 @@
 """Every translation file must mirror en.json exactly in structure.
 
-Same key sets at every level, same placeholders / [%key:...%]
-references, no empty strings, and no string left identical to
-English unless it is a proper noun or a unit-style label.
+Same key sets at every level, same placeholders, no empty strings,
+and no string left identical to English unless it is a proper noun
+or a unit-style label. No [%key:...%] references: Home Assistant
+does not resolve them for custom integrations, so they would show
+raw in dialogs (strings.json keeps them for hassfest; the shipped
+translations/ files must carry the actual text).
 """
 
 import json
@@ -38,6 +41,7 @@ _ALLOWED_IDENTICAL = {
     "selector.flow_unit.options.litre",  # "Litre" is also French
     "config.step.user.data.name",  # "Name" is also German/Dutch
     "config.step.user.data.port",  # "Port (optional)" cognate in German
+    "config.step.reconfigure.data.port",  # same label, inlined copy
 }
 
 
@@ -53,7 +57,7 @@ def _flatten(node, prefix=""):
 
 
 def _placeholders(text):
-    return sorted(re.findall(r"\{[^}]+\}|%[sd]|\[%key:[^%]+%\]", text))
+    return sorted(re.findall(r"\{[^}]+\}|%[sd]", text))
 
 
 class TestTranslations(unittest.TestCase):
@@ -81,6 +85,11 @@ class TestTranslations(unittest.TestCase):
                     f"{lang}:{path} placeholders",
                 )
 
+    def test_no_key_references(self):
+        for lang, doc in sorted(self.files.items()):
+            for path, text in _flatten(doc).items():
+                self.assertNotIn("[%key:", text, f"{lang}:{path}")
+
     def test_actually_translated(self):
         for lang, doc in sorted(self.files.items()):
             if lang == "en":
@@ -90,7 +99,6 @@ class TestTranslations(unittest.TestCase):
                 path
                 for path, text in flat.items()
                 if text == self.en[path]
-                and not text.startswith("[%key:")
                 and path not in _ALLOWED_IDENTICAL
             ]
             self.assertEqual(identical, [], f"{lang} untranslated: {identical}")

@@ -16,9 +16,9 @@
     "step": {
       "reconfigure": {
         "data": {
-          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]",
-          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+          "device_type": "Apparaattype",
+          "host": "Host / IP-adres",
+          "port": "Poort (optioneel)"
         },
         "description": "Werk het adres van de monitor bij als het IP is veranderd, of corrigeer het apparaattype. Entiteiten, geschiedenis en energietotalen blijven behouden. Een DHCP-reservering in je router voorkomt adreswijzigingen.",
         "title": "PowerEye opnieuw configureren"
@@ -47,7 +47,7 @@
         "description": "Kies de opgeslagen configuratie om te herstellen. Herstel alleen op dezelfde fysieke unit: naam, opties, tariefplan, kanaalnamen en hernoemde entiteiten/gebieden komen terug. PowerEye controleert of het apparaat antwoordt als het opgeslagen type met het opgeslagen aantal kanalen voordat iets wordt toegepast. Laat de host leeg om het opgeslagen adres te gebruiken, of voer het nieuwe adres in als het is gewijzigd.",
         "data": {
           "saved_setup": "Opgeslagen configuratie",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+          "host": "Host / IP-adres"
         }
       },
       "clear_backup": {
@@ -98,12 +98,12 @@
         }
       },
       "clear_backup": {
-        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
-        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
+        "title": "Opgeslagen back-up verwijderen?",
+        "description": "Dit verwijdert de opgeslagen PowerEye-instellingenback-up definitief. Als u de integratie later verwijdert en opnieuw toevoegt, moet u alles opnieuw typen. Uw huidige configuratie wordt niet gewijzigd."
       }
     },
     "abort": {
-      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
+      "backup_cleared": "Opgeslagen instellingenback-up verwijderd. PowerEye verwijderen en opnieuw toevoegen start nu vers."
     }
   },
   "selector": {

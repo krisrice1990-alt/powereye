@@ -12,7 +12,7 @@ import logging
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -130,6 +130,7 @@ def _async_snapshot_on_registry_change(
     if bus is None:
         return
 
+    @callback
     def _on_registry_event(event) -> None:
         data = getattr(event, "data", {}) or {}
         if data.get("action") not in ("create", "update", "remove"):
@@ -204,6 +205,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except (TypeError, ValueError):
             return None
 
+    def _option_hour(key: str, default: int) -> int:
+        # Hour 0 (midnight) is valid, so only a missing/invalid
+        # value falls back -- never a falsy check.
+        value = _option_float(key)
+        return default if value is None else int(value)
+
     coordinator = EyedroCoordinator(
         hass,
         entry,
@@ -216,8 +223,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         plan_type=str(entry.options.get(OPT_PLAN_TYPE) or "flat"),
         peak_price=_option_float(OPT_PEAK_PRICE) or 0.0,
         offpeak_price=_option_float(OPT_OFFPEAK_PRICE) or 0.0,
-        peak_start_hour=int(_option_float(OPT_PEAK_START_HOUR) or 17),
-        peak_end_hour=int(_option_float(OPT_PEAK_END_HOUR) or 21),
+        peak_start_hour=_option_hour(OPT_PEAK_START_HOUR, 17),
+        peak_end_hour=_option_hour(OPT_PEAK_END_HOUR, 21),
         weekend_offpeak=bool(entry.options.get(OPT_WEEKEND_OFFPEAK)),
         tier_threshold_kwh=_option_float(OPT_TIER_THRESHOLD) or 0.0,
         tier2_price=_option_float(OPT_TIER2_PRICE) or 0.0,

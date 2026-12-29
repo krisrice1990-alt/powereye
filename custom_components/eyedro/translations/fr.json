@@ -16,9 +16,9 @@
     "step": {
       "reconfigure": {
         "data": {
-          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]",
-          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+          "device_type": "Type d'appareil",
+          "host": "Hôte / adresse IP",
+          "port": "Port (optionnel)"
         },
         "description": "Mettez à jour l'adresse du moniteur si son IP a changé, ou corrigez le type d'appareil. Les entités, l'historique et les totaux d'énergie sont conservés. Une réservation DHCP dans votre routeur évite les changements d'adresse.",
         "title": "Reconfigurer PowerEye"
@@ -47,7 +47,7 @@
         "description": "Choisissez la configuration enregistrée à restaurer. Ne restaurez que sur le même appareil physique : son nom, ses options, son tarif, ses noms de canaux et ses entités/zones renommées reviendront. PowerEye vérifie que l'appareil répond comme le type enregistré avec le nombre de canaux enregistré avant d'appliquer quoi que ce soit. Laissez l'hôte vide pour utiliser l'adresse enregistrée, ou saisissez la nouvelle adresse si elle a changé.",
         "data": {
           "saved_setup": "Configuration enregistrée",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+          "host": "Hôte / adresse IP"
         }
       },
       "clear_backup": {
@@ -98,12 +98,12 @@
         }
       },
       "clear_backup": {
-        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
-        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
+        "title": "Supprimer la sauvegarde enregistrée ?",
+        "description": "Ceci supprime définitivement la sauvegarde des réglages PowerEye. Si vous supprimez puis réajoutez l'intégration, vous devrez tout retaper. Votre configuration actuelle n'est pas modifiée."
       }
     },
     "abort": {
-      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
+      "backup_cleared": "Sauvegarde des réglages supprimée. Supprimer puis réajouter PowerEye repartira de zéro."
     }
   },
   "selector": {

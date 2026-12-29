@@ -80,7 +80,7 @@ class _OptionsFlow:
         return {"type": "create_entry", "data": data}
 
     def async_show_form(self, *, step_id, data_schema):
-        return {"type": "form", "step_id": step_id}
+        return {"type": "form", "step_id": step_id, "data_schema": data_schema}
 
     def async_show_menu(self, *, step_id, menu_options):
         return {"type": "menu", "step_id": step_id, "menu_options": menu_options}
@@ -155,8 +155,24 @@ class _RestoreSensor:
 def _install_stubs():
     vol = _module("voluptuous")
     vol.Schema = lambda schema: schema
-    vol.Required = lambda key, default=None: ("required", key, default)
-    vol.Optional = lambda key, default=None: ("optional", key, default)
+    # Record description, and use a sentinel for "no default given"
+    # so a default=None (which HA validates as a number and rejects)
+    # is distinguishable from no default at all.
+    vol.UNDEFINED = object()
+    def _marker(kind, key, default, description):
+        # Real voluptuous markers are hashable schema keys; a dict
+        # description is not, so freeze it.
+        frozen = (
+            frozenset(description.items()) if description else None
+        )
+        return (kind, key, default, frozen)
+
+    vol.Required = lambda key, default=vol.UNDEFINED, description=None: (
+        _marker("required", key, default, description)
+    )
+    vol.Optional = lambda key, default=vol.UNDEFINED, description=None: (
+        _marker("optional", key, default, description)
+    )
     vol.All = lambda *args: args
     vol.Coerce = lambda value: value
     vol.Range = lambda **kwargs: kwargs
@@ -190,11 +206,15 @@ def _install_stubs():
             CUBIC_FEET_PER_MINUTE="ft³/min",
         ),
     )
+    def _callback(func):
+        func._hass_callback = True
+        return func
+
     _module(
         "homeassistant.core",
         HomeAssistant=object,
         ServiceCall=object,
-        callback=lambda func: func,
+        callback=_callback,
     )
     _module("homeassistant.components")
     _module(
@@ -229,10 +249,18 @@ def _install_stubs():
         "homeassistant.helpers.aiohttp_client",
         async_get_clientsession=lambda hass: hass.session,
     )
+    def _number_selector_config(**kwargs):
+        # Mirror HA: a numeric step below 0.001 is rejected when the
+        # selector is built, which is what broke the options form.
+        step = kwargs.get("step")
+        if isinstance(step, (int, float)) and step < 0.001:
+            raise ValueError(f"step {step} is below the minimum 0.001")
+        return kwargs
+
     _module(
         "homeassistant.helpers.selector",
         NumberSelector=lambda config: config,
-        NumberSelectorConfig=lambda **kwargs: kwargs,
+        NumberSelectorConfig=_number_selector_config,
         NumberSelectorMode=types.SimpleNamespace(BOX="box"),
         TextSelector=lambda *a, **k: "text",
         BooleanSelector=lambda *a, **k: "boolean",
@@ -847,6 +875,97 @@ class TestHaWiring(unittest.TestCase):
         self.assertEqual(result["data"]["tax_percent"], 0.0)
         self.assertEqual(result["data"]["summer_start_month"], 6)
         self.assertEqual(result["data"]["winter_start_month"], 11)
+
+
+    def _options_form_schema(self, options, device_type="electricity"):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.10",
+                "port": 80,
+                "channel_count": 2,
+                "device_type": device_type,
+            },
+            options=options,
+            unique_id="stable-id",
+            version=2,
+        )
+        flow = config_flow.EyedroOptionsFlow()
+        flow.config_entry = entry
+        result = asyncio.run(flow.async_step_settings(None))
+        self.assertEqual(result["type"], "form")
+        return result["data_schema"]
+
+    def test_options_form_builds_and_export_price_may_be_blank(self):
+        # Building the schema must not raise: the NumberSelector stub
+        # enforces HA's minimum numeric step of 0.001.
+        for device_type in ("electricity", "temperature", "flow"):
+            schema = self._options_form_schema({}, device_type)
+            for marker, selector in schema.items():
+                if isinstance(selector, dict) and "step" in selector:
+                    step = selector["step"]
+                    self.assertTrue(
+                        step == "any" or step >= 0.001,
+                        f"{device_type} {marker[1]} step {step}",
+                    )
+        schema = self._options_form_schema({})
+        export = next(
+            marker for marker in schema
+            if marker[1] == "export_price_per_kwh"
+        )
+        # No default at all (a default=None fails number validation);
+        # the stored value is only suggested.
+        self.assertIs(export[2], sys.modules["voluptuous"].UNDEFINED)
+        self.assertEqual(dict(export[3]), {"suggested_value": None})
+        schema = self._options_form_schema({"export_price_per_kwh": 0.05})
+        export = next(
+            marker for marker in schema
+            if marker[1] == "export_price_per_kwh"
+        )
+        self.assertEqual(dict(export[3]), {"suggested_value": 0.05})
+
+    def test_peak_hours_at_midnight_are_kept(self):
+        entry = FakeEntry(
+            data={
+                "host": "192.0.2.10",
+                "port": 80,
+                "name": "Grid",
+                "device_id": "stable-id",
+                "channel_count": 2,
+            },
+            options={"peak_start_hour": 0, "peak_end_hour": 0},
+            unique_id="stable-id",
+            version=2,
+        )
+        hass = FakeHass(
+            [entry],
+            FakeSession(
+                {"data": [[988, 11665, 11800, 1360],
+                          [989, 11665, 4854, 560]]}
+            ),
+        )
+        self.assertTrue(asyncio.run(integration.async_setup_entry(hass, entry)))
+        coordinator = hass.data["eyedro"][entry.entry_id]
+        self.assertEqual(coordinator.cost.peak_start_hour, 0)
+        self.assertEqual(coordinator.cost.peak_end_hour, 0)
+
+    def test_registry_listener_is_a_callback(self):
+        entry = FakeEntry(
+            data={"host": "192.0.2.10", "port": 80, "device_id": "stable-id"},
+            unique_id="stable-id",
+            version=2,
+        )
+        hass = FakeHass([entry])
+        listeners = []
+        hass.bus = types.SimpleNamespace(
+            async_listen=lambda event, listener: listeners.append(
+                (event, listener)
+            )
+            or (lambda: None)
+        )
+        integration._async_snapshot_on_registry_change(hass, entry)
+        self.assertEqual(len(listeners), 1)
+        self.assertEqual(listeners[0][0], "entity_registry_updated")
+        self.assertTrue(getattr(listeners[0][1], "_hass_callback", False))
 
 
 class TestTemperatureFlowWiring(unittest.TestCase):

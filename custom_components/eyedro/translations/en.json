@@ -16,9 +16,9 @@
     "step": {
       "reconfigure": {
         "data": {
-          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]",
-          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+          "device_type": "Device type",
+          "host": "Host / IP address",
+          "port": "Port (optional)"
         },
         "description": "Update the monitor address if its IP changed, or correct the device type. Entities, history, and energy totals are kept. A DHCP reservation in your router prevents address changes.",
         "title": "Reconfigure PowerEye"
@@ -47,7 +47,7 @@
         "description": "Pick the saved setup to restore. Only restore onto the same physical unit it came from: its name, options, rate plan, channel names, and renamed entities/areas come back. PowerEye checks the device answers as the saved type with the saved channel count before applying anything. Leave the host blank to use the saved address, or enter the unit's new address if it changed.",
         "data": {
           "saved_setup": "Saved setup",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+          "host": "Host / IP address"
         }
       },
       "clear_backup": {
@@ -98,12 +98,12 @@
         }
       },
       "clear_backup": {
-        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
-        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
+        "title": "Delete saved backup?",
+        "description": "This permanently deletes the saved PowerEye settings backup. If you later delete and re-add the integration, you will have to type everything again. Your current setup is not changed."
       }
     },
     "abort": {
-      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
+      "backup_cleared": "Saved settings backup deleted. Deleting and re-adding PowerEye will now start fresh."
     }
   },
   "selector": {

@@ -16,9 +16,9 @@
     "step": {
       "reconfigure": {
         "data": {
-          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]",
-          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+          "device_type": "设备类型",
+          "host": "主机 / IP 地址",
+          "port": "端口（可选）"
         },
         "description": "如果监测器的 IP 已更改，请更新其地址，或更正设备类型。实体、历史记录和电量总计都会保留。在路由器中设置 DHCP 保留可防止地址更改。",
         "title": "重新配置 PowerEye"
@@ -47,7 +47,7 @@
         "description": "选择要恢复的保存设置。只能恢复到它来自的同一台物理设备：其名称、选项、电价方案、通道名称以及重命名的实体/区域都会回来。PowerEye 会在应用任何内容之前检查设备是否以保存的类型和通道数响应。将主机留空可使用保存的地址，如果地址已更改，请输入新地址。",
         "data": {
           "saved_setup": "保存的设置",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+          "host": "主机 / IP 地址"
         }
       },
       "clear_backup": {
@@ -98,12 +98,12 @@
         }
       },
       "clear_backup": {
-        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
-        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
+        "title": "删除保存的备份？",
+        "description": "这将永久删除保存的 PowerEye 设置备份。如果以后删除并重新添加该集成，您将需要重新输入全部内容。您当前的设置不会改变。"
       }
     },
     "abort": {
-      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
+      "backup_cleared": "已删除保存的设置备份。删除并重新添加 PowerEye 现在将从头开始。"
     }
   },
   "selector": {

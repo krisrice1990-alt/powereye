@@ -16,9 +16,9 @@
     "step": {
       "reconfigure": {
         "data": {
-          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]",
-          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+          "device_type": "Gerätetyp",
+          "host": "Host / IP-Adresse",
+          "port": "Port (optional)"
         },
         "description": "Aktualisieren Sie die Adresse des Monitors, wenn sich seine IP geändert hat, oder korrigieren Sie den Gerätetyp. Entitäten, Verlauf und Energiesummen bleiben erhalten. Eine DHCP-Reservierung in Ihrem Router verhindert Adressänderungen.",
         "title": "PowerEye neu konfigurieren"
@@ -47,7 +47,7 @@
         "description": "Wählen Sie die gespeicherte Einrichtung zur Wiederherstellung. Stellen Sie nur auf demselben physischen Gerät wieder her: Name, Optionen, Tarifplan, Kanalnamen und umbenannte Entitäten/Bereiche kommen zurück. PowerEye prüft vor dem Anwenden, ob das Gerät als gespeicherter Typ mit der gespeicherten Kanalzahl antwortet. Lassen Sie den Host leer für die gespeicherte Adresse oder geben Sie die neue Adresse ein, falls sie sich geändert hat.",
         "data": {
           "saved_setup": "Gespeicherte Einrichtung",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+          "host": "Host / IP-Adresse"
         }
       },
       "clear_backup": {
@@ -98,12 +98,12 @@
         }
       },
       "clear_backup": {
-        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
-        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
+        "title": "Gespeicherte Sicherung löschen?",
+        "description": "Dies löscht die gesicherten PowerEye-Einstellungen endgültig. Wenn Sie die Integration später entfernen und erneut hinzufügen, müssen Sie alles erneut eingeben. Ihre aktuelle Einrichtung bleibt unverändert."
       }
     },
     "abort": {
-      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
+      "backup_cleared": "Gesicherte Einstellungen gelöscht. PowerEye startet nach Entfernen und erneutem Hinzufügen frisch."
     }
   },
   "selector": {

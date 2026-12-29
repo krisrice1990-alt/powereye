@@ -16,9 +16,9 @@
     "step": {
       "reconfigure": {
         "data": {
-          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]",
-          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+          "device_type": "デバイス種別",
+          "host": "ホスト / IP アドレス",
+          "port": "ポート（任意）"
         },
         "description": "IP が変わった場合はモニターのアドレスを更新するか、デバイス種別を修正してください。エンティティ、履歴、エネルギー合計は保持されます。ルーターで DHCP 予約をするとアドレス変更を防げます。",
         "title": "PowerEye を再設定"
@@ -47,7 +47,7 @@
         "description": "復元する保存済み設定を選んでください。復元は、元の物理ユニット自体にのみ行ってください。名前、オプション、料金プラン、チャンネル名、名前変更したエンティティ/エリアが戻ります。PowerEyeは適用前に、デバイスが保存されたタイプとチャンネル数で応答するか確認します。ホストを空欄にすると保存されたアドレスを使い、変更された場合は新しいアドレスを入力してください。",
         "data": {
           "saved_setup": "保存された設定",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+          "host": "ホスト / IP アドレス"
         }
       },
       "clear_backup": {
@@ -98,12 +98,12 @@
         }
       },
       "clear_backup": {
-        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
-        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
+        "title": "保存されたバックアップを削除しますか？",
+        "description": "保存されたPowerEye設定バックアップを完全に削除します。後で統合を削除して再追加すると、すべて入力し直す必要があります。現在の設定は変更されません。"
       }
     },
     "abort": {
-      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
+      "backup_cleared": "保存された設定バックアップを削除しました。PowerEyeを削除して再追加すると、最初から始まります。"
     }
   },
   "selector": {

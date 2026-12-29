@@ -862,15 +862,17 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_IMPORT_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
                 OPT_EXPORT_PRICE,
-                default=options.get(OPT_EXPORT_PRICE),
+                description={
+                    "suggested_value": options.get(OPT_EXPORT_PRICE)
+                },
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -888,7 +890,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_PEAK_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -896,7 +898,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_OFFPEAK_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -936,7 +938,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_TIER2_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -944,7 +946,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_DAILY_CHARGE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=1000, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=1000, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -988,7 +990,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_SUMMER_IMPORT_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -996,7 +998,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_WINTER_IMPORT_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -1004,7 +1006,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_SUMMER_PEAK_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -1012,7 +1014,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_SUMMER_OFFPEAK_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -1020,7 +1022,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_WINTER_PEAK_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(
@@ -1028,7 +1030,7 @@ class EyedroOptionsFlow(OptionsFlow):
                 default=options.get(OPT_WINTER_OFFPEAK_PRICE, 0),
             ): NumberSelector(
                 NumberSelectorConfig(
-                    min=0, max=100, step=0.0001, mode=NumberSelectorMode.BOX
+                    min=0, max=100, step="any", mode=NumberSelectorMode.BOX
                 )
             ),
             vol.Optional(

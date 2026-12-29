@@ -458,6 +458,7 @@ async def async_restore_entity_customizations(hass: Any, entry: Any) -> None:
         customizations = snapshot.get("entity_customizations") or {}
         if not customizations:
             return
+        from homeassistant.core import callback
         from homeassistant.helpers import entity_registry as er
 
         registry = er.async_get(hass)
@@ -479,6 +480,7 @@ async def async_restore_entity_customizations(hass: Any, entry: Any) -> None:
                 listener_state["removed"] = True
                 remove_listener()
 
+        @callback
         def _on_registry_event(event: Any) -> None:
             data = getattr(event, "data", {}) or {}
             if data.get("action") not in ("create", "update"):

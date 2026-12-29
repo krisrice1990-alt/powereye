@@ -46,6 +46,14 @@ def _install_er_stub(registry=None):
     )
     fake_er.RegistryEntryDisabler = None
     sys.modules.setdefault("homeassistant", types.ModuleType("homeassistant"))
+    core = types.ModuleType("homeassistant.core")
+
+    def _callback(func):
+        func._hass_callback = True
+        return func
+
+    core.callback = _callback
+    sys.modules.setdefault("homeassistant.core", core)
     sys.modules.setdefault(
         "homeassistant.helpers", types.ModuleType("homeassistant.helpers")
     )
@@ -325,6 +333,13 @@ class TestBackup(unittest.TestCase):
             _install_er_stub(registry)
             try:
                 await backup.async_restore_entity_customizations(hass, entry)
+                # Listener must be a @callback so HA runs it in the
+                # event loop, not a worker thread.
+                listeners = hass.bus.listeners["entity_registry_updated"]
+                self.assertEqual(len(listeners), 1)
+                self.assertTrue(
+                    getattr(listeners[0], "_hass_callback", False)
+                )
                 # Entity registers after setup; listener must apply.
                 registry.entities["sensor.grid_power"] = reg_entry(
                     "sensor.grid_power", "dev-1_power"

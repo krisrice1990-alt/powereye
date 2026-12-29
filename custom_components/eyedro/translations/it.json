@@ -16,9 +16,9 @@
     "step": {
       "reconfigure": {
         "data": {
-          "device_type": "[%key:component::eyedro::config::step::user::data::device_type%]",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]",
-          "port": "[%key:component::eyedro::config::step::user::data::port%]"
+          "device_type": "Tipo di dispositivo",
+          "host": "Host / indirizzo IP",
+          "port": "Porta (opzionale)"
         },
         "description": "Aggiorna l'indirizzo del monitor se la sua IP è cambiata, o correggi il tipo di dispositivo. Entità, cronologia e totali di energia vengono conservati. Una prenotazione DHCP nel router impedisce i cambi di indirizzo.",
         "title": "Riconfigura PowerEye"
@@ -47,7 +47,7 @@
         "description": "Scegli la configurazione salvata da ripristinare. Ripristina solo sulla stessa unità fisica da cui proviene: torneranno nome, opzioni, piano tariffario, nomi dei canali ed entità/aree rinominate. PowerEye verifica che il dispositivo risponda come il tipo salvato con il numero di canali salvato prima di applicare qualsiasi cosa. Lascia l'host vuoto per usare l'indirizzo salvato, oppure inserisci il nuovo indirizzo se è cambiato.",
         "data": {
           "saved_setup": "Configurazione salvata",
-          "host": "[%key:component::eyedro::config::step::user::data::host%]"
+          "host": "Host / indirizzo IP"
         }
       },
       "clear_backup": {
@@ -98,12 +98,12 @@
         }
       },
       "clear_backup": {
-        "title": "[%key:component::eyedro::config::step::clear_backup::title%]",
-        "description": "[%key:component::eyedro::config::step::clear_backup::description%]"
+        "title": "Eliminare il backup salvato?",
+        "description": "Questo elimina definitivamente il backup delle impostazioni PowerEye. Se in seguito elimini e riaggiungi l'integrazione, dovrai riscrivere tutto. La configurazione attuale non viene modificata."
       }
     },
     "abort": {
-      "backup_cleared": "[%key:component::eyedro::config::abort::backup_cleared%]"
+      "backup_cleared": "Backup delle impostazioni eliminato. Eliminando e riaggiungendo PowerEye si ripartirà da zero."
     }
   },
   "selector": {
