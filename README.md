@@ -86,14 +86,14 @@ integration will try 80, then 8080, and remember which one worked.
 <!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### Marketplace (custom repository)
+### Marketplace
 
-1. In Home Assistant, open **Settings → Marketplace**, then the
-   three-dot menu → **Custom repositories**.
-2. Add `https://github.com/krisrice1990-alt/powereye`, category
-   **Integration**.
-3. Install **PowerEye**, then restart Home Assistant.
-4. Go to **Settings → Devices & services → Add integration → PowerEye**.
+PowerEye is in the Marketplace default catalogue.
+
+1. In Home Assistant, open **Settings → Marketplace** and search for
+   **PowerEye**.
+2. Install **PowerEye**, then restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration → PowerEye**.
 
 ### Manual
 
