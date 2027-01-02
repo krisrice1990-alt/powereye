@@ -1,12 +1,23 @@
-<img src="custom_components/eyedro/brand/logo.png" alt="PowerEye" width="520">
+<div align="center">
 
-# PowerEye for Home Assistant
+<img src="custom_components/eyedro/brand/logo.png" width="112" alt="PowerEye">
+
+# PowerEye
+
+### Eyedro electricity, temperature and flow monitors in Home Assistant, local only
+
+[![Home Assistant Integration](https://img.shields.io/badge/HOME%20ASSISTANT-INTEGRATION-41BDF5?style=for-the-badge&logo=home-assistant&logoColor=white&labelColor=555555)](https://www.home-assistant.io/)
+[![Latest release](https://img.shields.io/github/v/release/krisrice1990-alt/powereye?style=for-the-badge&logo=github&logoColor=white&label=RELEASE&labelColor=555555&color=22C55E)](https://github.com/krisrice1990-alt/powereye/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/krisrice1990-alt/powereye/total?style=for-the-badge&logo=github&logoColor=white&label=DOWNLOADS&labelColor=555555&color=8A2BE2)](https://github.com/krisrice1990-alt/powereye/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/krisrice1990-alt/powereye/tests.yaml?branch=main&style=for-the-badge&label=BUILD&labelColor=555555)](https://github.com/krisrice1990-alt/powereye/actions/workflows/tests.yaml)
+[![License](https://img.shields.io/github/license/krisrice1990-alt/powereye?style=for-the-badge&labelColor=555555)](LICENSE)
 
 <!-- ha-marketplace:exclude-start -->
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=krisrice1990-alt&repository=powereye&category=integration)
-[![Downloads](https://img.shields.io/github/downloads/krisrice1990-alt/powereye/total.svg)](https://github.com/krisrice1990-alt/powereye/releases)
 [![Support](https://img.shields.io/badge/support-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/ricearoni420)
 <!-- ha-marketplace:exclude-end -->
+
+</div>
 
 A Home Assistant custom integration for Eyedro electricity, temperature,
 and flow monitors, using Eyedro's documented **local** API. No cloud
